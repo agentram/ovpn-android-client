@@ -1,0 +1,44 @@
+--- a/proxy/tun/tun_android.go
++++ b/proxy/tun/tun_android.go
+@@ -8,0 +9 @@
++	"sync/atomic"
+@@ -12,0 +14 @@
++	"gvisor.dev/gvisor/pkg/tcpip"
+@@ -13,0 +16 @@
++	"gvisor.dev/gvisor/pkg/tcpip/link/nested"
+@@ -74 +77 @@
+-	return fdbased.New(&fdbased.Options{
++	endpoint, err := fdbased.New(&fdbased.Options{
+@@ -78,0 +82,32 @@
++	observer := androidTunObserver.Load()
++	if err != nil || observer == nil {
++		return endpoint, err
++	}
++	wrapper := &observedAndroidEndpoint{observer: observer}
++	wrapper.Init(endpoint, wrapper)
++	return wrapper, nil
++}
++
++// AndroidTunObserver wraps packet delivery without reading the TUN descriptor.
++type AndroidTunObserver struct {
++	Read  func(*stack.PacketBuffer)
++	Write func(stack.PacketBufferList, func(stack.PacketBufferList) (int, tcpip.Error)) (int, tcpip.Error)
++}
++
++var androidTunObserver atomic.Pointer[AndroidTunObserver]
++
++// SetAndroidTunObserver controls which observer new Android endpoints capture.
++func SetAndroidTunObserver(observer *AndroidTunObserver) { androidTunObserver.Store(observer) }
++
++type observedAndroidEndpoint struct {
++	nested.Endpoint
++	observer *AndroidTunObserver
++}
++
++func (e *observedAndroidEndpoint) DeliverNetworkPacket(protocol tcpip.NetworkProtocolNumber, pkt *stack.PacketBuffer) {
++	e.observer.Read(pkt)
++	e.Endpoint.DeliverNetworkPacket(protocol, pkt)
++}
++
++func (e *observedAndroidEndpoint) WritePackets(packets stack.PacketBufferList) (int, tcpip.Error) {
++	return e.observer.Write(packets, e.Endpoint.WritePackets)

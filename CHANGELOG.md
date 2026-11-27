@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+- Activate with a one-time code or HTTPS subscription, refresh profiles automatically, and migrate saved profiles from the retired account flow.
+- Use VLESS TCP/TLS or TCP/REALITY Vision with UDP/443 enabled in the runtime.
+- Choose a profile from the connection screen and use localized help in English, Russian, or Simplified Chinese.
+- Use IPv4 compatibility for a server without IPv6 egress. Android blocks IPv6 in this mode. The regular build defaults to IPv4 and IPv6.
+- Run a VPN-bound diagnostic or record a traffic trace with manual stop and a ten-minute limit. Share a bounded JSON report with network transitions and diagnostics.
+- Keep the VPN interface during profile changes and reconnects. Import QR codes from the camera or photos.
+- Build Android independently against the pinned OVPN Core.

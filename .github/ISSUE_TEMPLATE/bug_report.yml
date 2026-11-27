@@ -1,0 +1,17 @@
+name: Bug report
+description: Report a reproducible problem with O Tunnel for Android
+labels: [bug]
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: App version and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior, and actual behavior
+      description: Use synthetic data. Remove server addresses, credentials, access links, and QR codes.
+    validations:
+      required: true

@@ -1,0 +1,169 @@
+package io.github.agentram.ovpn.tunnel
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+internal data class Profile(
+    val id: String,
+    val name: String,
+    val host: String,
+    val transport: String,
+    val link: String,
+) {
+    val connectionLink: String get() = link.substringBefore('#')
+}
+
+internal data class PreviewRow(
+    val name: String,
+    val host: String,
+    val transport: String,
+    val issue: String?,
+    val profile: Profile?,
+)
+
+internal data class ImportPreview(val rows: List<PreviewRow>, val source: String?, val download: SubscriptionDownload? = null) {
+    val compatible: List<Profile> get() = rows.mapNotNull { it.profile }
+}
+
+internal class TunnelIssue(val code: String) : Exception(code)
+
+internal data class Subscription(
+    val id: String, val url: String, val profiles: List<Profile>, val updatedAt: Long = 0,
+    val supportId: String? = null, val revision: String? = null, val disabled: Boolean = false,
+    val attemptedAt: Long = 0, val refreshIssue: String? = null,
+) {
+    val host: String get() = java.net.URI(url).host
+}
+
+internal data class PendingActivation(val code: String, val session: String)
+
+internal data class Library(
+    val manual: List<Profile> = emptyList(),
+    val subscriptions: List<Subscription> = emptyList(),
+    val selected: String? = null,
+    val pending: PendingActivation? = null,
+    val cachedAccess: List<Profile> = emptyList(),
+    val needsNewAccess: Boolean = false,
+) {
+    val profiles: List<Profile> get() = manual + cachedAccess + subscriptions.flatMap { it.profiles }
+    val active: Profile? get() = profiles.firstOrNull { it.id == selected }
+
+    fun import(preview: ImportPreview): Library {
+        val profiles = preview.compatible
+        if (profiles.isEmpty()) throw TunnelIssue("no_compatible")
+        val source = preview.source
+        val next = if (source == null) {
+            copy(manual = (manual + profiles).distinctBy { it.id })
+        } else {
+            val existing = subscriptions.firstOrNull { it.url == source }
+            if (existing == null) {
+                val entry = Subscription(UUID.randomUUID().toString(), source, emptyList())
+                copy(subscriptions = subscriptions + entry.withProfiles(profiles, preview.download))
+            } else {
+                replace(existing, profiles, preview.download)
+            }
+        }
+        if (source != null && needsNewAccess) {
+            val old = active
+            val updated = next.copy(cachedAccess = emptyList(), needsNewAccess = false)
+            val selection = if (cachedAccess.any { it.id == selected }) {
+                updated.profiles.firstOrNull { it.connectionLink == old?.connectionLink }?.id
+                    ?: updated.profiles.firstOrNull()?.id
+            } else updated.selected ?: updated.profiles.firstOrNull()?.id
+            return updated.copy(selected = selection)
+        }
+        return if (this.profiles.isEmpty()) next.copy(selected = next.profiles.firstOrNull()?.id) else next
+    }
+
+    fun replace(original: Subscription, profiles: List<Profile>, download: SubscriptionDownload? = null, disabled: Boolean = false): Library {
+        if (subscriptions.none { it.id == original.id && it.url == original.url }) throw TunnelIssue("source_removed")
+        val replacement = original.withProfiles(profiles, download).copy(disabled = disabled)
+        val updated = copy(
+            subscriptions = subscriptions.map {
+                if (it.id == original.id) replacement else it
+            },
+        ).clearInvalidSelection()
+        return if (active != null && updated.active?.connectionLink != active?.connectionLink) updated.copy(selected = null) else updated
+    }
+
+    fun removeProfile(id: String) = copy(manual = manual.filterNot { it.id == id }, cachedAccess = cachedAccess.filterNot { it.id == id }).clearInvalidSelection()
+    fun removeSubscription(id: String) =
+        copy(subscriptions = subscriptions.filterNot { it.id == id }).clearInvalidSelection()
+
+    fun noteRefreshFailure(source: Subscription, at: Long, issue: String?): Library =
+        copy(subscriptions = subscriptions.map {
+            if (it.id == source.id && it.url == source.url) it.copy(attemptedAt = at, refreshIssue = safeRefreshIssue(issue))
+            else it
+        })
+
+    private fun clearInvalidSelection() = if (selected != null && active == null) copy(selected = null) else this
+}
+
+private fun Subscription.withProfiles(rows: List<Profile>, download: SubscriptionDownload?) =
+    copy(profiles = rows.map { it.copy(id = "$id/${it.id}") }, updatedAt = download?.updatedAt ?: updatedAt,
+        supportId = download?.supportId ?: supportId, revision = download?.revision ?: revision, disabled = false,
+        attemptedAt = download?.updatedAt ?: attemptedAt, refreshIssue = null)
+
+internal fun decodePreview(json: String, source: String?): ImportPreview {
+    val obj = JSONObject(json)
+    if (obj.has("issue")) throw TunnelIssue(obj.getString("issue"))
+    val rows = obj.getJSONArray("profiles").objects().map { row ->
+        val name = row.getString("name")
+        val host = row.getString("host")
+        val transport = row.getString("transport")
+        val issue = row.optString("issue").ifEmpty { null }
+        val profile = if (issue == null) Profile(row.getString("id"), name, host, transport, row.getString("link")) else null
+        PreviewRow(name, host, transport, issue, profile)
+    }
+    return ImportPreview(rows, source)
+}
+
+internal fun Library.encode(): ByteArray = JSONObject()
+    .put("schema", 1)
+    .put("selected", selected ?: JSONObject.NULL)
+    .put("cachedAccess", cachedAccess.toJson())
+    .put("needsNewAccess", needsNewAccess)
+    .put("activation", pending?.let { JSONObject().put("code", it.code).put("session", it.session) } ?: JSONObject.NULL)
+    .put("manual", manual.toJson())
+    .put("subscriptions", JSONArray(subscriptions.map {
+        JSONObject().put("id", it.id).put("url", it.url).put("profiles", it.profiles.toJson())
+            .put("updatedAt", it.updatedAt).put("supportId", it.supportId).put("revision", it.revision).put("disabled", it.disabled)
+            .put("attemptedAt", it.attemptedAt).put("refreshIssue", it.refreshIssue)
+    })).toString().toByteArray(Charsets.UTF_8)
+
+internal fun decodeLibrary(raw: ByteArray, persistMigration: (Library) -> Unit = {}): Library {
+    val data = JSONObject(raw.toString(Charsets.UTF_8))
+    check(data.getInt("schema") == 1)
+    val legacyAccount = !data.isNull("account") || !data.isNull("accountId")
+    val (retiredSources, subscriptions) = data.getJSONArray("subscriptions").objects().map {
+        Subscription(it.getString("id"), it.getString("url"), it.getJSONArray("profiles").profiles(),
+            it.optLong("updatedAt"), it.optString("supportId").ifEmpty { null },
+            it.optString("revision").ifEmpty { null }, it.optBoolean("disabled"),
+            it.optLong("attemptedAt"), safeRefreshIssue(it.optString("refreshIssue").ifEmpty { null }))
+    }.partition {
+        legacyAccount && subscriptionUrl(it.url)?.encodedPath == "/account/profiles"
+    }
+    return Library(
+        manual = data.getJSONArray("manual").profiles(),
+        subscriptions = subscriptions,
+        cachedAccess = data.optJSONArray("cachedAccess")?.profiles().orEmpty() +
+            retiredSources.filterNot { it.disabled }.flatMap { it.profiles },
+        needsNewAccess = data.optBoolean("needsNewAccess") || legacyAccount,
+        selected = if (data.isNull("selected")) null else data.getString("selected"),
+        pending = data.optJSONObject("activation")?.takeUnless { legacyAccount }?.let {
+            PendingActivation(it.getString("code"), it.getString("session"))
+        },
+    ).let { if (it.selected != null && it.active == null) it.copy(selected = null) else it }
+        .also { if (legacyAccount) persistMigration(it) }
+}
+
+private fun List<Profile>.toJson() = JSONArray(map {
+    JSONObject().put("id", it.id).put("name", it.name).put("host", it.host)
+        .put("transport", it.transport).put("link", it.link)
+})
+
+private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
+private fun JSONArray.profiles() = objects().map {
+    Profile(it.getString("id"), it.getString("name"), it.getString("host"), it.getString("transport"), it.getString("link"))
+}

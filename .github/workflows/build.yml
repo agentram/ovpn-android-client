@@ -1,0 +1,194 @@
+name: Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Validation or package to run
+        type: choice
+        options: [package, emulator, all]
+        default: package
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  OVPN_ANDROID_VERSION_CODE: ${{ vars.OVPN_ANDROID_VERSION_CODE || '4' }}
+
+jobs:
+  build:
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    # This image includes the Android SDK command-line tools.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: |
+            .go-version
+            OVPN_CORE_COMMIT
+            MOBILE_TOOL_VERSION
+      - name: Prepare the pinned OVPN source
+        run: python3 scripts/prepare_core.py
+      - name: Install Android SDK packages
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/gradle.properties', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/gradle/libs.versions.toml') }}
+      - name: Test Go bridge and build both ABIs
+        run: |
+          go -C .build/core test ./mobile/androidbridge
+          .build/core/apps/android/build-core.sh
+      - name: Run JVM tests and build the development APK
+        working-directory: .build/core/apps/android
+        env:
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          tasks=(:app:testDebugUnitTest :app:assembleDebug)
+          if [[ "$SCOPE" != emulator ]]; then
+            tasks+=(:app:lintDebug :app:bundleRelease)
+          fi
+          ./gradlew --no-daemon "${tasks[@]}"
+          ./check-alignment.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Preserve the JVM test report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-package-jvm-test-results
+          path: .build/core/apps/android/app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: ignore
+      - name: Verify version and privacy of Android artifacts
+        id: version
+        working-directory: .build/core/apps/android
+        env:
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          version="$(cat ../../APP_VERSION)"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.ovpn.tunnel.dev
+          test "$("$analyzer" manifest version-name "$apk")" = "$version"
+          test "$("$analyzer" manifest version-code "$apk")" = "$OVPN_ANDROID_VERSION_CODE"
+          artifacts=("$apk")
+          if [[ "$SCOPE" != emulator ]]; then
+            artifacts+=(app/build/outputs/bundle/release/app-release.aab)
+          fi
+          python3 "$GITHUB_WORKSPACE/scripts/check_mobile_artifact.py" "${artifacts[@]}"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Upload development APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ovpn-tunnel-android-apk-${{ steps.version.outputs.value }}
+          path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload unsigned bundle
+        if: inputs.scope != 'emulator'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ovpn-tunnel-android-aab-${{ steps.version.outputs.value }}
+          path: .build/core/apps/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          compression-level: 0
+
+  emulator:
+    if: inputs.scope != 'package'
+    name: O Tunnel emulator journeys
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: .go-version
+          cache: false
+      - name: Prepare the pinned OVPN source
+        run: python3 scripts/prepare_core.py
+      - name: Download the tested APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ovpn-tunnel-android-apk-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/android-package
+      - name: Install Android SDK and rootable system image
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "emulator" "system-images;android-36;default;x86_64"
+      - name: Test on disposable emulator
+        working-directory: .build/core
+        env:
+          OVPN_E2E_ANDROID_SERIAL: emulator-5554
+          OVPN_E2E_ANDROID_APK: ${{ runner.temp }}/android-package/app-debug.apk
+          ANDROID_AVD_HOME: ${{ runner.temp }}/ovpn-avd
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo chmod a+rw /dev/kvm
+          test -f "$OVPN_E2E_ANDROID_APK"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$adb" start-server
+          "$emulator" -accel-check
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+            -n ovpn-e2e -k "system-images;android-36;default;x86_64" --force
+          avd_config="$ANDROID_AVD_HOME/ovpn-e2e.avd/config.ini"
+          sed -i '/^disk.dataPartition.size[[:space:]]*=/d' "$avd_config"
+          printf 'disk.dataPartition.size=2048M\n' >> "$avd_config"
+          df -h "$ANDROID_AVD_HOME"
+          "$emulator" -avd ovpn-e2e -port 5554 \
+            -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan \
+            > "$RUNNER_TEMP/ovpn-emulator.log" 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              "$adb" devices
+              tail -60 "$RUNNER_TEMP/ovpn-emulator.log"
+            fi
+            kill "$emulator_pid" 2>/dev/null || true
+            return "$result"
+          }
+          trap cleanup EXIT
+          for ((attempt=0; attempt<90; attempt++)); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "Android emulator exited before boot" >&2
+              exit 1
+            fi
+            if [ "$(timeout 5 "$adb" -s "$OVPN_E2E_ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              break
+            fi
+            sleep 2
+          done
+          if [ "$attempt" -eq 90 ]; then
+            echo "Android emulator did not finish booting" >&2
+            exit 1
+          fi
+          python3 -B tests/e2e/run.py android
+      - name: Preserve emulator startup diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-emulator-startup-log
+          path: ${{ runner.temp }}/ovpn-emulator.log
+          if-no-files-found: ignore

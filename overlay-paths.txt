@@ -1,0 +1,7 @@
+apps/android
+mobile/androidbridge
+tests/e2e/android.py
+tests/e2e/egressprobe
+tests/e2e/fixture/android.go
+tests/e2e/fixture/main.go
+tests/e2e/run.py
