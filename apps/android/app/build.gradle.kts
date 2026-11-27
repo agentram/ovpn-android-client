@@ -1,7 +1,6 @@
 plugins {
-    id("com.android.application") version "8.13.2"
-    id("org.jetbrains.kotlin.android") version "2.3.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.0"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val defaultIpv4Only = providers.environmentVariable("OVPN_ANDROID_DEFAULT_IPV4_ONLY").orNull == "true"
@@ -13,7 +12,7 @@ val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in
 
 android {
     namespace = "io.github.agentram.ovpn.tunnel"
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -38,7 +37,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlin { jvmToolchain(17) }
 
     // CI and local development can build an unsigned release bundle. Upload
     // signing is enabled only when an external keystore is explicitly supplied.
@@ -54,6 +52,8 @@ android {
     }
 }
 
+kotlin { jvmToolchain(17) }
+
 dependencies {
     implementation(files("libs/androidbridge.aar"))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
@@ -63,9 +63,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    testImplementation("org.json:json:20260814")
+    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("com.squareup.okhttp3:okhttp-tls:5.5.1")
 }

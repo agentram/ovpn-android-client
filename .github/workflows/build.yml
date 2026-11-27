@@ -1,6 +1,9 @@
 name: Android
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
     inputs:
       scope:
@@ -11,7 +14,7 @@ on:
         required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scope || 'pr' }}
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +25,8 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: Android packages
     outputs:
       version: ${{ steps.version.outputs.value }}
     # This image includes the Android SDK command-line tools.
@@ -31,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
           cache-dependency-path: |
@@ -44,7 +49,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Cache Gradle dependencies and wrapper
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -56,6 +61,10 @@ jobs:
         run: |
           go -C .build/core test ./mobile/androidbridge
           .build/core/apps/android/build-core.sh
+      - name: Scan Go bridge dependencies
+        run: .build/core/apps/android/build-core.sh --audit-only
+      - name: Scan resolved Maven dependencies
+        run: python3 -B scripts/audit_android_dependencies.py .build/core/apps/android
       - name: Run JVM tests and build the development APK
         working-directory: .build/core/apps/android
         env:
@@ -67,13 +76,6 @@ jobs:
           fi
           ./gradlew --no-daemon "${tasks[@]}"
           ./check-alignment.sh app/build/outputs/apk/debug/app-debug.apk
-      - name: Preserve the JVM test report on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: android-package-jvm-test-results
-          path: .build/core/apps/android/app/build/test-results/testDebugUnitTest/TEST-*.xml
-          if-no-files-found: ignore
       - name: Verify version and privacy of Android artifacts
         id: version
         working-directory: .build/core/apps/android
@@ -93,6 +95,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/check_mobile_artifact.py" "${artifacts[@]}"
           echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Upload development APK
+        id: apk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-apk-${{ steps.version.outputs.value }}
@@ -100,6 +103,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Upload unsigned bundle
+        id: aab
         if: inputs.scope != 'emulator'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -107,6 +111,22 @@ jobs:
           path: .build/core/apps/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           compression-level: 0
+
+      - name: Download instructions
+        env:
+          APK_URL: ${{ steps.apk.outputs.artifact-url }}
+          AAB_URL: ${{ steps.aab.outputs.artifact-url }}
+          APP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          {
+            printf '### O Tunnel for Android %s\n\n' "$APP_VERSION"
+            printf '[Download the debug APK](%s)\n\n' "$APK_URL"
+            if [ -n "$AAB_URL" ]; then
+              printf '[Download the unsigned AAB](%s)\n\n' "$AAB_URL"
+            fi
+            printf 'Commit %s\n\n' "$(git rev-parse HEAD)"
+            echo 'Sideload the APK as a development app. Use the AAB for package validation.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   emulator:
     if: inputs.scope != 'package'
@@ -118,7 +138,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
           cache: false
@@ -185,10 +205,3 @@ jobs:
             exit 1
           fi
           python3 -B tests/e2e/run.py android
-      - name: Preserve emulator startup diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: android-emulator-startup-log
-          path: ${{ runner.temp }}/ovpn-emulator.log
-          if-no-files-found: ignore

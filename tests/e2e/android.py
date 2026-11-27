@@ -280,14 +280,21 @@ def tunnels(emulator, directory):
     check(emulator.vpn() == first, "Rejected identity removed the VPN route while attempting recovery")
     emulator.capture("connection-error")
     emulator.tap("Help")
-    emulator.find("Last internet check failed.")
-    emulator.tap("Problem report")
-    until(lambda: any("Connection report" in node.get("text", "") for node in
-                      (item.attrib for item in emulator.screen())), "problem report")
-    report = "\n".join(item.get("text", "") for item in (node.attrib for node in emulator.screen()))
-    check("Engine:" in report and "Android API:" in report, "Report lacks connection context")
+    emulator.tap("Share report")
+    until(lambda: "ChooserActivity" in emulator.shell("dumpsys", "activity", "activities"),
+          "Android share sheet")
+    folder = "cache/connection-reports"
+    files = emulator.shell("run-as", PACKAGE, "ls", folder).splitlines()
+    check(len(files) == 1 and re.fullmatch(r"o-tunnel-[A-Za-z0-9-]+\.json", files[0]),
+          "Expected one exported JSON report")
+    report = emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}")
+    decoded = json.loads(report)
+    build = decoded.get("build", {})
+    check(decoded.get("schemaVersion") == 1 and build.get("engineVersion") and build.get("androidApi") == 36,
+          "Report lacks connection context")
     check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test|\bRefused\b', report),
           "Report leaked credentials or profile addresses")
+    emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.tap("Close")
     emulator.tap("Disconnect")
     emulator.find("VPN is off")

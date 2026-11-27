@@ -8,7 +8,7 @@ Choose **Change profile** on the home screen to try another TCP/TLS or TCP/REALI
 
 ## Build and install
 
-Install JDK 17, Python 3.12+, the Go version in `.go-version`, and Android SDK packages `platforms;android-36`, `build-tools;36.0.0`, `platform-tools` and `ndk;28.2.13676358`. Set `JAVA_HOME` and `ANDROID_HOME`.
+Install JDK 17, Python 3.12+, the Go version in `.go-version`, and Android SDK packages `platforms;android-37.0`, `build-tools;36.0.0`, `platform-tools` and `ndk;28.2.13676358`. Set `JAVA_HOME` and `ANDROID_HOME`.
 
 Run from the repository root:
 

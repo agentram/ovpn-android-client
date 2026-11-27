@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Update OkHttp to 5.5.1 for CVE-2026-111943.
+- Update Gradle, Android Gradle Plugin, Compose compiler and the pinned Go setup action.
+- Update the JVM-test JSON dependency for CVE-2026-59171.
+- Run validation and build downloadable development packages before merge.
+
 ## 0.1.0
 
 - Activate with a one-time code or HTTPS subscription, refresh profiles automatically, and migrate saved profiles from the retired account flow.

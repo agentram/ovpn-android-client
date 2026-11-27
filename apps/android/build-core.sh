@@ -22,6 +22,18 @@ cd "$work/core"
 bash mobile/androidbridge/patches/apply-android-xray.sh ./xray-android
 export GOBIN="$work/tools"
 export PATH="$GOBIN:$JAVA_HOME/bin:$PATH"
+if [[ "${1:-}" == "--audit-only" ]]; then
+    go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+    ndk_bins=("$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
+    test "${#ndk_bins[@]}" -eq 1
+    GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
+        CC="${ndk_bins[0]}/aarch64-linux-android29-clang" \
+        govulncheck ./mobile/androidbridge
+    GOOS=android GOARCH=amd64 CGO_ENABLED=1 \
+        CC="${ndk_bins[0]}/x86_64-linux-android29-clang" \
+        govulncheck ./mobile/androidbridge
+    exit
+fi
 go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 # Match upstream Xray Android builds for the pinned anet dependency.
 gomobile bind -target=android/arm64,android/amd64 -androidapi 29 \

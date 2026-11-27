@@ -42,9 +42,11 @@ class TunnelNetworkTest {
                 error("unexpected connected socket")
         }).build()
         MockWebServer().use { server ->
-            server.start(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0)
+            val host = "127.0.0.1"
+            server.start(InetAddress.getByName(host), 0)
             server.enqueue(MockResponse().setResponseCode(204))
-            client.newCall(Request.Builder().url(server.url("/generate_204")).build()).execute().use {
+            val url = server.url("/generate_204").newBuilder().host(host).build()
+            client.newCall(Request.Builder().url(url).build()).execute().use {
                 assertEquals(204, it.code)
             }
             assertEquals(1, client.connectionPool.idleConnectionCount())

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   repository:
-    if: github.event_name == 'workflow_dispatch' || (vars.OVPN_ENABLE_PR_QUALITY == 'true' && !github.event.pull_request.draft)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Repository Quality
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -23,14 +23,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Validate release metadata
-        run: python3 -B scripts/check_release_metadata.py
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            python3 -B scripts/check_release_metadata.py --base-version "$(git show "$BASE_SHA:VERSION")"
+          else
+            python3 -B scripts/check_release_metadata.py
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
           cache-dependency-path: .github/workflows/quality.yml
       - name: Test the mobile artifact guard
         run: python3 -B scripts/test_mobile_artifact.py
+      - name: Check GitHub Actions workflow syntax
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - name: Check source for secrets
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.30.1

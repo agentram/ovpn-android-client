@@ -39,15 +39,15 @@ OVPN_E2E_ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the emulator se
 
 Run the local checks before pushing. Scan the staged changes with
 `gitleaks git --staged --redact=100 --no-banner` before committing.
-**Repository Quality** is available on demand. To enable the lightweight
-checks automatically for ready-for-review PRs into `main`, set the
-repository Actions variable `OVPN_ENABLE_PR_QUALITY=true`.
+**Repository Quality** and **Android** run on ready PRs into `main`. Android
+runs the Go bridge, Maven dependency audit, JVM tests and lint, then makes the
+versioned debug APK and unsigned AAB. The emulator runs its VPN journeys with
+that exact APK. Download the files from the PR run summary after the checks
+pass. The debug APK installs separately and uses the build runner's debug
+signing identity. For upgrades that preserve app data, use a consistent signer.
 
-**Android** runs manually. Select `package` for the debug APK and unsigned
-AAB, `emulator` for the APK and VPN journeys, or `all` for both. The emulator
-uses the APK from the build job. Gradle reuses downloaded dependencies and
-the wrapper across runs. Merges do not repeat these runs. Download
-the artifacts from the run that built them.
+The manual workflow supports `package`, `emulator` and `all` for targeted work.
+Merging the PR leaves the existing artifacts available without rerunning jobs.
 
 ## Build inputs and privacy
 
