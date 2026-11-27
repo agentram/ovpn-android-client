@@ -15,3 +15,15 @@ body:
       description: Use synthetic data. Remove server addresses, credentials, access links, and QR codes.
     validations:
       required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Describe how to verify the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Related work and evidence
+      description: Link related issues, PRs, or builds. Use synthetic examples and remove identifiers, credentials, and access links before sharing screenshots or logs.

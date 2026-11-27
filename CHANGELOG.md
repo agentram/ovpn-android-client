@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Update GitHub issue and pull request templates to record ownership, review decisions, and release evidence.
+
 ## 0.1.1
 
 - Update OkHttp to 5.5.1 for CVE-2026-111943.

@@ -1,5 +1,7 @@
 # Contributing
 
+Use the [OVPN GitHub workflow](https://github.com/agentram/ovpn/blob/main/docs/github-workflow.md) for issues, pull requests, reviews, and handoffs.
+
 Use Issues for reproducible bugs and feature requests. Use the private reporting
 process in [SECURITY.md](SECURITY.md) for security problems.
 
