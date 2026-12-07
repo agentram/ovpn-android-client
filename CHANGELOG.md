@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Run the Android packages and emulator journeys on demand with the `ci:full` label or manually; run the same checks locally with `scripts/check_local.sh`.
+- Group Gradle dependency updates into one PR.
+- `scripts/check_local.sh --post-status` posts a `local/android` commit status on the tested PR head when every check passes.
+
 ## 0.2.0
 
 - Connect with XHTTP profiles from OVPN Core: XHTTP with VLESS Encryption, and plain XHTTP as a fallback for networks that block the other profiles.

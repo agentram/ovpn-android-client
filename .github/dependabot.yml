@@ -11,3 +11,6 @@ updates:
     directory: /apps/android
     schedule:
       interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]

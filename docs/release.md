@@ -11,13 +11,18 @@ git diff --check HEAD
 actionlint
 ```
 
-After preparing the source and building the Go AAR:
+Run the checks of the Quality and Android workflows from a clean commit with
+the prerequisites in the [Android guide](../apps/android/README.md):
 
 ```sh
-go -C .build/core test ./mobile/androidbridge
-(cd .build/core/apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug)
-python3 -B scripts/test_mobile_artifact.py
+scripts/check_local.sh
 ```
+
+The script runs the repository checks, prepares the pinned core, tests and
+scans the Go bridge, runs the Maven audit, JVM tests and lint, builds the
+debug APK and AAB, and verifies them. It ends with `Android checks passed`.
+Set `ANDROID_SERIAL` to a disposable, rootable emulator to include the VPN
+journeys.
 
 The Android build includes both ABIs and checks 16 KB APK alignment. Emulator
 journeys use disposable profiles. The package job verifies the APK version and scans
@@ -39,15 +44,24 @@ OVPN_E2E_ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the emulator se
 
 Run the local checks before pushing. Scan the staged changes with
 `gitleaks git --staged --redact=100 --no-banner` before committing.
-**Repository Quality** and **Android** run on ready PRs into `main`. Android
-runs the Go bridge, Maven dependency audit, JVM tests and lint, then makes the
-versioned debug APK and unsigned AAB. The emulator runs its VPN journeys with
-that exact APK. Download the files from the PR run summary after the checks
-pass. The debug APK installs separately and uses the build runner's debug
-signing identity. For upgrades that preserve app data, use a consistent signer.
+**Repository Quality** runs on ready PRs into `main`. The **Android**
+workflow runs on demand: add the `ci:full` label to a ready PR, or run it
+manually with `package`, `emulator` or `all`. It runs the Go bridge, Maven
+dependency audit, JVM tests and lint, then makes the versioned debug APK and
+unsigned AAB. The emulator runs its VPN journeys with that exact APK.
+Download the files from the run summary. The debug APK installs separately
+and uses the build runner's debug signing identity. For upgrades that
+preserve app data, use a consistent signer.
 
-The manual workflow supports `package`, `emulator` and `all` for targeted work.
-Merging the PR leaves the existing artifacts available without rerunning jobs.
+### Pull request flow
+
+1. Open the PR as a draft. Draft PRs run no jobs.
+2. Push, then run `scripts/check_local.sh --post-status` on the PR head. When
+   every check passes on a clean tree, it posts a `local/android` commit status on
+   that commit; a failed run posts nothing. Without the flag, it writes
+   nothing to GitHub.
+3. Mark the PR ready right before merge so CI runs once. Add `ci:full` when
+   the change needs hosted packages or emulator journeys.
 
 ## Build inputs and privacy
 
