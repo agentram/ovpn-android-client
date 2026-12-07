@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Local checks on `main` or a merged commit no longer fail the version step; the increase is required only for commits not yet on `main`.
+
 ## 0.2.1
 
 - Run the Android packages and emulator journeys on demand with the `ci:full` label or manually; run the same checks locally with `scripts/check_local.sh`.
