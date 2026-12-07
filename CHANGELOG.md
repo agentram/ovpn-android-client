@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Sniff HTTP, TLS and QUIC server names in the tunnel so the server resolves them. Browsers that picked an IPv6 address no longer get an empty response from servers with IPv4-only egress.
+- Update OVPN Core to 1.13.4.
+- Do not require a version bump on Dependabot pull requests; their release metadata must still be consistent.
+
 ## 0.1.2
 
 - Update GitHub issue and pull request templates to record ownership, review decisions, and release evidence.

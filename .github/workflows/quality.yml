@@ -27,8 +27,10 @@ jobs:
       - name: Validate release metadata
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          if [ -n "$BASE_SHA" ]; then
+          # Dependency updates ship with the next release, so they only need consistent metadata.
+          if [ -n "$BASE_SHA" ] && [ "$PR_AUTHOR" != "dependabot[bot]" ]; then
             python3 -B scripts/check_release_metadata.py --base-version "$(git show "$BASE_SHA:VERSION")"
           else
             python3 -B scripts/check_release_metadata.py

@@ -154,6 +154,8 @@ func androidFixture(ctx context.Context, dir string) error {
 		},
 		"routing": map[string]any{"rules": []any{
 			map[string]any{"type": "field", "network": "tcp", "ip": []string{fixtureIP}, "port": "443", "outboundTag": "https"},
+			// The client sniffs TLS server names, so the check arrives by name as on a real server.
+			map[string]any{"type": "field", "network": "tcp", "domain": []string{"full:www.gstatic.com"}, "port": "443", "outboundTag": "https"},
 			map[string]any{"type": "field", "network": "udp", "ip": []string{"1.1.1.1"}, "port": "53", "outboundTag": "dns"},
 		}},
 	})

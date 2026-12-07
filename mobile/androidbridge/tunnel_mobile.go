@@ -27,8 +27,6 @@ import (
 	_ "github.com/xtls/xray-core/transport/internet/tcp"
 )
 
-const mtu = 1280
-
 var (
 	tunnelMu     sync.Mutex
 	engine       *core.Instance
@@ -65,7 +63,7 @@ func Start(link, endpointIP string, fd int32, protector SocketProtector) string 
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return "engine_config"
 	}
-	if err := json.Unmarshal([]byte(`[{"port":0,"protocol":"tun","settings":{"name":"ovpn","mtu":`+strconv.Itoa(mtu)+`}}]`), &parsed.InboundConfigs); err != nil {
+	if err := json.Unmarshal([]byte(tunInboundJSON()), &parsed.InboundConfigs); err != nil {
 		return "engine_config"
 	}
 	config, err := parsed.Build()
