@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Connect with XHTTP profiles from OVPN Core: XHTTP with VLESS Encryption, and plain XHTTP as a fallback for networks that block the other profiles.
+- Cover both XHTTP profiles in the emulator journey and in an end-to-end bridge test through the protected socket dialer.
+
 ## 0.1.3
 
 - Sniff HTTP, TLS and QUIC server names in the tunnel so the server resolves them. Browsers that picked an IPv6 address no longer get an empty response from servers with IPv4-only egress.

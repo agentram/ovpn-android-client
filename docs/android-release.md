@@ -1,6 +1,6 @@
 # O Tunnel release
 
-O Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN endpoint. The Play build supports VLESS TCP/TLS and TCP/REALITY with Vision. XHTTP is excluded. See [Google Play's VPN policy](https://support.google.com/googleplay/android-developer/answer/12564964?hl=en).
+O Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN endpoint. The app supports VLESS TCP/TLS and TCP/REALITY with Vision, XHTTP with VLESS Encryption, and plain XHTTP. Plain XHTTP has no transport encryption; it is a fallback for networks that block the other profiles. Before a Play upload, decide whether the Play build excludes plain XHTTP: [Google Play's VPN policy](https://support.google.com/googleplay/android-developer/answer/12564964?hl=en) expects traffic to the VPN endpoint to be encrypted.
 
 ## Device acceptance
 

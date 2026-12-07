@@ -37,8 +37,8 @@ func TestOVPNImports(t *testing.T) {
 				t.Fatalf("row %d transport = %q, want %q", i, result.Profiles[i].Transport, want)
 			}
 		}
-		if row := result.Profiles[2]; row.Issue != "xhttp_unencrypted" || row.Link != "" {
-			t.Fatal("unprotected XHTTP must remain incompatible")
+		if row := result.Profiles[2]; row.Issue != "" || row.Link == "" || row.ID == "" {
+			t.Fatalf("plain XHTTP must be importable: %+v", row)
 		}
 	}
 }

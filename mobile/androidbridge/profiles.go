@@ -128,10 +128,12 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	}
 	switch network {
 	case "xhttp":
-		item.Transport = "xhttp"
-		item.Issue = "xhttp_deferred"
-		if security == "none" && q.Get("encryption") == "none" {
-			item.Issue = "xhttp_unencrypted"
+		// OVPN serves XHTTP without TLS, either with VLESS Encryption or, as a fallback for
+		// networks that block other profiles, without any encryption.
+		if !supportedXHTTP(q) {
+			item.Issue = "unsupported_profile"
+		} else {
+			item.Transport = "xhttp"
 		}
 	case "tcp":
 		if security != "tls" && security != "reality" || q.Get("encryption") != "none" ||
@@ -171,6 +173,10 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	for key := range q {
 		switch key {
 		case "type", "security", "encryption", "flow", "headerType", "sni", "fp":
+		case "path", "mode":
+			if network != "xhttp" {
+				item.Issue = "unsupported_profile"
+			}
 		case "alpn":
 			if security != "tls" {
 				item.Issue = "unsupported_profile"
@@ -207,6 +213,23 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	item.ID = hex.EncodeToString(key[:])
 	item.Link = link
 	return item, cfg
+}
+
+var xhttpModes = map[string]bool{"": true, "auto": true, "packet-up": true, "stream-up": true, "stream-one": true}
+
+func supportedXHTTP(q url.Values) bool {
+	if q.Get("security") != "none" || !xhttpModes[q.Get("mode")] || !strings.HasPrefix(q.Get("path"), "/") ||
+		(q.Get("headerType") != "" && q.Get("headerType") != "none") {
+		return false
+	}
+	switch encryption, flow := q.Get("encryption"), q.Get("flow"); {
+	case encryption == "none":
+		return flow == ""
+	case strings.HasPrefix(encryption, "mlkem768x25519plus."):
+		return flow == "" || flow == "xtls-rprx-vision"
+	default:
+		return false
+	}
 }
 
 func displayName(raw string) string {

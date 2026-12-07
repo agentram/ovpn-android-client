@@ -1,6 +1,6 @@
 # O Tunnel for Android
 
-Version **0.1.3**. Connect with an access code or an HTTPS subscription. Use IPv4 compatibility for servers without IPv6 and share a local JSON report from Help. Requires Android 10 or later.
+Version **0.2.0**. Connect with an access code or an HTTPS subscription over TCP/TLS, TCP/REALITY or XHTTP. Use IPv4 compatibility for servers without IPv6 and share a local JSON report from Help. Requires Android 10 or later.
 
 ## Get the app
 

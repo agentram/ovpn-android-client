@@ -273,6 +273,15 @@ def tunnels(emulator, directory):
     check(emulator.vpn() == first, "Switching REALITY to TLS replaced the Android VPN network")
     check(emulator.egress(via_tunnel) == "::1", "External HTTPS client did not use TLS egress")
 
+    for profile in ("Fallback", "Encrypted fallback"):
+        before = hits.stat().st_size
+        emulator.select(profile)
+        emulator.find(profile)
+        emulator.find("VPN is on · HTTPS verified", 60)
+        check(hits.stat().st_size > before, f"{profile} did not reach the private HTTPS responder")
+        check(emulator.vpn() == first, f"Switching to {profile} replaced the Android VPN network")
+        check(emulator.egress(via_tunnel) == "::1", f"External HTTPS client did not use {profile} egress")
+
     emulator.select("Refused")
     emulator.find("Refused")
     emulator.find("VPN is on · HTTPS check failed", 65)

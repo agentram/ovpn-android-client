@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -33,6 +34,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/freedom"
 	_ "github.com/xtls/xray-core/proxy/vless/inbound"
 	_ "github.com/xtls/xray-core/transport/internet/reality"
+	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 	_ "github.com/xtls/xray-core/transport/internet/tcp"
 	_ "github.com/xtls/xray-core/transport/internet/tls"
 	"golang.org/x/net/dns/dnsmessage"
@@ -121,10 +123,22 @@ func androidFixture(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	tlsPort, realityPort, err := ports()
+	free, err := ports(4)
 	if err != nil {
 		return err
 	}
+	tlsPort, realityPort, plainXHTTPPort, encryptedXHTTPPort := free[0], free[1], free[2], free[3]
+	// The VLESS Encryption pair has the form `xray vlessenc` prints for ML-KEM-768.
+	seed := make([]byte, mlkem.SeedSize)
+	if _, err := rand.Read(seed); err != nil {
+		return err
+	}
+	pq, err := mlkem.NewDecapsulationKey768(seed)
+	if err != nil {
+		return err
+	}
+	decryption := "mlkem768x25519plus.native.600s." + base64.RawURLEncoding.EncodeToString(seed)
+	encryption := "mlkem768x25519plus.native.0rtt." + base64.RawURLEncoding.EncodeToString(pq.EncapsulationKey().Bytes())
 	secret := base64.RawURLEncoding.EncodeToString(realityKey.Bytes())
 	public := base64.RawURLEncoding.EncodeToString(realityKey.PublicKey().Bytes())
 	endpoint := https.Listener.Addr().String()
@@ -134,6 +148,16 @@ func androidFixture(ctx context.Context, dir string) error {
 			"listen": "127.0.0.1", "port": port, "protocol": "vless", "streamSettings": stream,
 			"settings": map[string]any{"decryption": "none", "clients": []any{
 				map[string]string{"id": validID, "flow": "xtls-rprx-vision"},
+			}},
+		}
+	}
+	xhttpInbound := func(port int, decryption, flow string) map[string]any {
+		return map[string]any{
+			"listen": "127.0.0.1", "port": port, "protocol": "vless",
+			"streamSettings": map[string]any{"network": "xhttp", "security": "none",
+				"xhttpSettings": map[string]any{"path": "/", "mode": "auto"}},
+			"settings": map[string]any{"decryption": decryption, "clients": []any{
+				map[string]string{"id": validID, "flow": flow},
 			}},
 		}
 	}
@@ -147,6 +171,8 @@ func androidFixture(ctx context.Context, dir string) error {
 				"target": endpoint, "privateKey": secret, "shortIds": []string{fixtureSID},
 				"serverNames": []string{fixtureSNI},
 			}}),
+			xhttpInbound(plainXHTTPPort, "none", ""),
+			xhttpInbound(encryptedXHTTPPort, decryption, "xtls-rprx-vision"),
 		},
 		"outbounds": []any{
 			map[string]string{"protocol": "blackhole"},
@@ -187,13 +213,15 @@ func androidFixture(ctx context.Context, dir string) error {
 	link := func(label, profile, id string, port int) subscription.Entry {
 		return subscription.Entry{Link: xraycfg.BuildVLESSLink(xraycfg.LinkInput{
 			Profile: profile, Address: mobileHost, Port: port, UUID: id, ServerName: fixtureSNI,
-			Password: public, ShortID: fixtureSID, Label: label, Fingerprint: "chrome",
+			Password: public, ShortID: fixtureSID, Label: label, Fingerprint: "chrome", Encryption: encryption,
 		})}
 	}
 	bundle, _, err := store.Publish("", "fixture", "", []subscription.Entry{
 		link("Primary", model.TransportProfileRealityTCPVision, validID, realityPort),
 		link("Backup", model.TransportProfileTLSSelfSNIWeb, validID, tlsPort),
 		link("Refused", model.TransportProfileTLSSelfSNIWeb, invalidID, tlsPort),
+		link("Fallback", model.TransportProfilePlainXHTTP, validID, plainXHTTPPort),
+		link("Encrypted fallback", model.TransportProfileVLESSEncXHTTP, validID, encryptedXHTTPPort),
 	}, false)
 	if err != nil {
 		return err
@@ -218,18 +246,17 @@ func redirect(tag, address string) map[string]any {
 	}
 }
 
-func ports() (int, int, error) {
-	a, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, 0, err
+func ports(n int) ([]int, error) {
+	var out []int
+	for range n {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil, err
+		}
+		defer l.Close()
+		out = append(out, l.Addr().(*net.TCPAddr).Port)
 	}
-	defer a.Close()
-	b, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, 0, err
-	}
-	defer b.Close()
-	return a.Addr().(*net.TCPAddr).Port, b.Addr().(*net.TCPAddr).Port, nil
+	return out, nil
 }
 
 func serveDNS(socket net.PacketConn) {
