@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Compile against Android API 37.2, required by Compose 1.13. Local builds need SDK package `platforms;android-37.2`.
+
 ## 0.2.3
 
 - Build with OVPN Core 1.14.2.

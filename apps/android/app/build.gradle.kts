@@ -12,7 +12,9 @@ val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in
 
 android {
     namespace = "io.github.agentram.ovpn.tunnel"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
