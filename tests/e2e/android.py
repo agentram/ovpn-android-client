@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -37,10 +38,26 @@ class Emulator:
     def shell(self, *args, timeout=25):
         return self.run("shell", shlex.join(map(str, args)), timeout=timeout)
 
+    def root(self, attempts=5):
+        # adbd restarts as root and drops the connection, so `adb root` can exit
+        # with an error although the restart succeeds. Trust only `id -u`.
+        error = ""
+        for _ in range(attempts):
+            try:
+                result = subprocess.run((self.adb, "-s", self.serial, "root"),
+                                        capture_output=True, text=True, timeout=40)
+                error = (result.stderr or result.stdout).strip()
+                subprocess.run((self.adb, "-s", self.serial, "wait-for-device"),
+                               capture_output=True, timeout=60)
+                if self.shell("id", "-u").strip() == "0":
+                    return
+            except (AssertionError, subprocess.TimeoutExpired) as failure:
+                error = str(failure)
+            time.sleep(2)
+        raise AssertionError(f"The emulator image must support adb root: {error[-200:]}")
+
     def trust(self, root):
-        self.run("root")
-        self.run("wait-for-device")
-        check(self.shell("id", "-u").strip() == "0", "The emulator image must support adb root")
+        self.root()
         cert_hash = command("openssl", "x509", "-subject_hash_old", "-in", root,
                             "-noout", text=True, capture_output=True).stdout.strip()
         target = self.shell("mktemp", "-d", "/data/local/tmp/ovpn-e2e-certs.XXXXXX").strip()

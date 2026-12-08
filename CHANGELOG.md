@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Make the emulator journey switch to root reliably: retry `adb root` after a dropped connection, accept it only when the device reports uid 0, and show the ADB error on failure.
+
 ## 0.3.1
 
 - `scripts/check_local.sh` no longer requires a version increase on Dependabot pull requests, matching the Quality workflow; every other check still runs.

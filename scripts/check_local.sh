@@ -50,6 +50,7 @@ base="$(scripts/release_base_version.sh)"
 python3 -B scripts/check_release_metadata.py ${base:+--base-version "$base"}
 python3 -B scripts/test_release_base_version.py
 python3 -B scripts/test_mobile_artifact.py
+python3 -B tests/e2e/test_android.py
 actionlint
 git archive HEAD | tar -xf - -C "$tmp"
 gitleaks dir "$tmp" --redact=100 --no-banner

@@ -43,6 +43,8 @@ jobs:
         run: python3 -B scripts/test_release_base_version.py
       - name: Test the mobile artifact guard
         run: python3 -B scripts/test_mobile_artifact.py
+      - name: Test the emulator journey helpers
+        run: python3 -B tests/e2e/test_android.py
       - name: Check GitHub Actions workflow syntax
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - name: Check source for secrets
