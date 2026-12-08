@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- `scripts/check_local.sh` no longer requires a version increase on Dependabot pull requests, matching the Quality workflow; every other check still runs.
+
 ## 0.3.0
 
 - Help has one **Collect diagnostic report** flow: it checks three HTTPS targets, records the sites opened for a minute and shares one JSON file with a short summary on top (schema 2).

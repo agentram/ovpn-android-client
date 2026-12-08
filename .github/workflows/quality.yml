@@ -39,6 +39,8 @@ jobs:
         with:
           go-version-file: .go-version
           cache-dependency-path: .github/workflows/quality.yml
+      - name: Test the local version step
+        run: python3 -B scripts/test_release_base_version.py
       - name: Test the mobile artifact guard
         run: python3 -B scripts/test_mobile_artifact.py
       - name: Check GitHub Actions workflow syntax

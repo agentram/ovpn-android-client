@@ -44,13 +44,11 @@ if (( post_status )); then
 fi
 
 step "Repository quality"
-# Require a version increase only for commits that are not yet on main.
-git fetch -q origin main 2>/dev/null || true
-base=""
-if ! git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
-  base="$(git show origin/main:VERSION 2>/dev/null || true)"
-fi
+# Require a version increase only for commits that are not yet on main and
+# not from Dependabot, as the Quality workflow does.
+base="$(scripts/release_base_version.sh)"
 python3 -B scripts/check_release_metadata.py ${base:+--base-version "$base"}
+python3 -B scripts/test_release_base_version.py
 python3 -B scripts/test_mobile_artifact.py
 actionlint
 git archive HEAD | tar -xf - -C "$tmp"
