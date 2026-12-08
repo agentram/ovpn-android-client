@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Keep Go and Gradle caches on `main`: the Android package job runs there when a cache key input changes and weekly, without uploading packages. The emulator job restores the same Go cache.
+
 ## 0.3.2
 
 - Make the emulator journey switch to root reliably: retry `adb root` after a dropped connection, accept it only when the device reports uid 0, and show the ADB error on failure.

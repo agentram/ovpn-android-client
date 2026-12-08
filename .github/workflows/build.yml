@@ -2,7 +2,22 @@ name: Android
 
 # Packages and emulator journeys run on demand: add the `ci:full` label to a
 # ready PR or use workflow_dispatch. Run scripts/check_local.sh before review.
+# Pushes that change a cache key input, and a weekly run, build the packages on
+# main without uploading them: PRs can only restore caches saved on main.
 on:
+  push:
+    branches: [main]
+    paths:
+      - .go-version
+      - OVPN_CORE_COMMIT
+      - MOBILE_TOOL_VERSION
+      - apps/android/**/*.gradle.kts
+      - apps/android/gradle.properties
+      - apps/android/gradle/wrapper/gradle-wrapper.properties
+      - apps/android/gradle/libs.versions.toml
+      - .github/workflows/build.yml
+  schedule:
+    - cron: '17 3 * * 1'
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, labeled]
@@ -28,7 +43,7 @@ env:
 jobs:
   build:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name != 'pull_request' ||
       (!github.event.pull_request.draft &&
        contains(github.event.pull_request.labels.*.name, 'ci:full') &&
        (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
@@ -102,6 +117,7 @@ jobs:
           echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Upload development APK
         id: apk
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-apk-${{ steps.version.outputs.value }}
@@ -110,7 +126,7 @@ jobs:
           compression-level: 0
       - name: Upload unsigned bundle
         id: aab
-        if: inputs.scope != 'emulator'
+        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && inputs.scope != 'emulator'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-aab-${{ steps.version.outputs.value }}
@@ -119,6 +135,7 @@ jobs:
           compression-level: 0
 
       - name: Download instructions
+        if: steps.apk.outcome == 'success'
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
           AAB_URL: ${{ steps.aab.outputs.artifact-url }}
@@ -135,7 +152,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   emulator:
-    if: inputs.scope != 'package'
+    if: >-
+      (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') &&
+      inputs.scope != 'package'
     name: O Tunnel emulator journeys
     needs: build
     runs-on: ubuntu-24.04
@@ -147,7 +166,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: .go-version
-          cache: false
+          # Restore the cache that the package job keeps on main.
+          cache-dependency-path: |
+            .go-version
+            OVPN_CORE_COMMIT
+            MOBILE_TOOL_VERSION
       - name: Prepare the pinned OVPN source
         run: python3 scripts/prepare_core.py
       - name: Download the tested APK

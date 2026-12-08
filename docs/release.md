@@ -49,6 +49,8 @@ workflow runs on demand: add the `ci:full` label to a ready PR, or run it
 manually with `package`, `emulator` or `all`. It runs the Go bridge, Maven
 dependency audit, JVM tests and lint, then makes the versioned debug APK and
 unsigned AAB. The emulator runs its VPN journeys with that exact APK.
+The package job also runs on `main` when a Go or Gradle cache key input
+changes, and weekly, so PRs restore warm caches; those runs upload nothing.
 Download the files from the run summary. The debug APK installs separately
 and uses the build runner's debug signing identity. For upgrades that
 preserve app data, use a consistent signer.
