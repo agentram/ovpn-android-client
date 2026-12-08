@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Release docs list TCP/TLS, TCP/REALITY and XHTTP with VLESS Encryption as the supported transports; there is no separate Play build.
+
 ## 0.3.3
 
 - Keep Go and Gradle caches on `main`: the Android package job runs there when a cache key input changes and weekly, without uploading packages. The emulator job restores the same Go cache.
