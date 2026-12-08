@@ -10,7 +10,9 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+	"time"
 
+	xlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/platform"
 	"github.com/xtls/xray-core/core"
@@ -43,7 +45,8 @@ func CoreVersion() string { return core.Version() }
 
 // Start duplicates the service-owned TUN FD. Kotlin retains the original across
 // reconnects. Start and Stop return only stable codes, never engine log strings.
-func Start(link, endpointIP string, fd int32, protector SocketProtector) string {
+func Start(link, endpointIP string, fd int32, protector SocketProtector) (code string) {
+	started := time.Now()
 	tunnelMu.Lock()
 	defer tunnelMu.Unlock()
 	if engine != nil {
@@ -51,6 +54,13 @@ func Start(link, endpointIP string, fd int32, protector SocketProtector) string 
 	}
 	item, cfg := parseLink(link)
 	ip := net.ParseIP(endpointIP)
+	engineDiag.beginSession(link, ip)
+	defer func() {
+		engineDiag.startResult(code, time.Since(started))
+		if code != "" {
+			engineDiag.endSession()
+		}
+	}()
 	if item.Issue != "" || ip == nil || protector == nil {
 		return "invalid_profile"
 	}
@@ -96,6 +106,10 @@ func Start(link, endpointIP string, fd int32, protector SocketProtector) string 
 		stopLocked()
 		return "engine_start"
 	}
+	// The engine's own logger is registered by core.New; keep redacted
+	// warnings and connection failures for the report instead.
+	xlog.RegisterHandler(engineDiag)
+	observeOutbound(engine, engineDiag)
 	ctx, cancel := context.WithCancel(context.Background())
 	engineCancel = cancel
 	dialer.mu.Lock()
@@ -127,6 +141,7 @@ func Stop() {
 	tunnelMu.Lock()
 	defer tunnelMu.Unlock()
 	stopLocked()
+	engineDiag.endSession()
 }
 
 func stopLocked() {

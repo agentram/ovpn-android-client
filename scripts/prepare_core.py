@@ -56,7 +56,8 @@ def build(source):
         with tarfile.open(fileobj=io.BytesIO(tracked)) as archive:
             archive.extractall(temporary, filter="data")
         (temporary / "APP_VERSION").write_text(version + "\n")
-        module_inputs = ["APP_VERSION"]
+        (temporary / "CORE_COMMIT").write_text(core + "\n")
+        module_inputs = ["APP_VERSION", "CORE_COMMIT"]
         tools = APP / "MOBILE_TOOL_VERSION"
         if tools.is_file():
             version = tools.read_text().strip()

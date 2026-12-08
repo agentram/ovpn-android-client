@@ -95,18 +95,9 @@
     <string name="continue_action">Продолжить</string>
     <string name="profile_label">Профиль</string>
     <string name="profile_switch_live">O Tunnel переключится на этот профиль, сохранив VPN включённым.</string>
-    <string name="diagnostic_run">Проверить подключение</string>
-    <string name="diagnostic_running">Проверяем подключение…</string>
     <string name="diagnostic_passed">Тестовый сайт ответил через VPN.</string>
     <string name="diagnostic_failed">Проверка не подтвердила HTTPS через VPN. Подробности можно отправить в отчёте.</string>
-    <string name="diagnostic_unavailable">Не удалось подтвердить маршрут VPN. Подключитесь и попробуйте снова.</string>
     <string name="diagnostic_changed">VPN изменился во время проверки. Повторите проверку после подключения.</string>
-    <string name="traffic_trace_start">Записать трассировку</string>
-    <string name="traffic_trace_stop">Остановить трассировку</string>
-    <string name="traffic_trace_intro">Записывает события VPN до остановки вручную или в течение 10 минут.</string>
-    <string name="traffic_trace_open_page">Откройте проблемную страницу, затем вернитесь в «Помощь», остановите запись и поделитесь отчётом.</string>
-    <string name="traffic_trace_route_changed">Маршрут VPN изменился. Запись до этого момента можно отправить.</string>
-    <string name="traffic_trace_ready">Трассировка добавлена в отчёт.</string>
     <string name="help_title">Помощь</string>
     <string name="check_ok">Последняя проверка HTTPS прошла.</string>
     <string name="check_failed">Последняя проверка HTTPS не прошла.</string>
@@ -136,4 +127,17 @@
     <string name="ip_mode_compatibility">Совместимость IPv4</string>
     <string name="ip_mode_dual_stack">IPv4 и IPv6</string>
     <string name="ip_mode_hint">Выберите IPv4, если сервер не поддерживает IPv6. Сайты только с IPv6 будут недоступны. Отключите VPN и подключитесь снова, чтобы применить настройку.</string>
+    <string name="collect_title">Диагностический отчёт</string>
+    <string name="collect_report">Собрать диагностический отчёт</string>
+    <string name="collect_intro">Проверяет подключение, затем минуту записывает, пока вы открываете сайты, которые не работают. Ничего не отправляется, пока вы сами не поделитесь отчётом.</string>
+    <string name="collect_checking">Проверяем подключение…</string>
+    <string name="collect_recording">Откройте сайты, которые не работают, и вернитесь. Запись закончится через %1$d с.</string>
+    <string name="collect_finish">Завершить сейчас</string>
+    <string name="collect_building">Готовим отчёт…</string>
+    <string name="collect_ready">Отчёт готов, им можно поделиться.</string>
+    <string name="collect_not_connected">VPN был выключен, поэтому посещённые сайты не записаны.</string>
+    <string name="collect_again">Собрать заново</string>
+    <string name="share_diagnostic_report">Поделиться диагностическим отчётом</string>
+    <string name="report_privacy">Отчёт хранится на этом телефоне, пока вы им не поделитесь. В нём есть сведения об устройстве и сети и названия сайтов, открытых во время записи. Коды доступа, ключи и адреса серверов удаляются.</string>
+    <string name="report_share_text">Диагностический отчёт O Tunnel. В нём есть сведения об устройстве и сети и названия сайтов, открытых во время записи.</string>
 </resources>

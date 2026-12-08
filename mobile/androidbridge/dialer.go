@@ -53,6 +53,7 @@ func (d *protectedDialer) Dial(ctx context.Context, _ xnet.Address, dest xnet.De
 	}
 	started := time.Now()
 	conn, err := dialer.DialContext(ctx, "tcp", dest.NetAddr())
+	engineDiag.carrierDial(err, time.Since(started), dest.Address.IP())
 	if target.trace != nil {
 		target.trace(classifyCarrierDial(err), time.Since(started))
 	}
@@ -86,6 +87,7 @@ func protectSocket(raw syscall.RawConn, protector SocketProtector) error {
 	if err := raw.Control(func(fd uintptr) { allowed = protector.Protect(int32(fd)) }); err != nil {
 		return err
 	}
+	engineDiag.protect(allowed)
 	if !allowed {
 		return errBlockedSocket
 	}

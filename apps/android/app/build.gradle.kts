@@ -5,6 +5,8 @@ plugins {
 
 val defaultIpv4Only = providers.environmentVariable("OVPN_ANDROID_DEFAULT_IPV4_ONLY").orNull == "true"
 val appVersion = rootProject.file("../../APP_VERSION").readText().trim()
+val coreCommit = rootProject.file("../../CORE_COMMIT").takeIf { it.isFile }?.readText()?.trim()
+    ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: ""
 val appBuildNumber = providers.environmentVariable("OVPN_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "6"
 val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }) {
     "OVPN_ANDROID_VERSION_CODE must be a positive Android version code"
@@ -24,6 +26,7 @@ android {
         versionCode = appVersionCode
         versionName = appVersion
         buildConfigField("boolean", "DEFAULT_IPV4_ONLY", defaultIpv4Only.toString())
+        buildConfigField("String", "CORE_COMMIT", "\"$coreCommit\"")
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

@@ -120,8 +120,15 @@ func TestXHTTPThroughProtectedDialer(t *testing.T) {
 				"listen": "127.0.0.1", "port": localPort, "protocol": "dokodemo-door",
 				"settings": map[string]any{"address": "127.0.0.1", "port": sitePort, "network": "tcp"},
 			}}
-			client := startXray(t, clientConfig)
+			diag := newDiagnostics(time.Now)
+			diag.beginSession(link, net.IPv4(127, 0, 0, 1))
+			client := startXrayWith(t, clientConfig, func(instance *core.Instance) {
+				if !observeOutbound(instance, diag) {
+					t.Fatal("VPN outbound was not observed")
+				}
+			})
 			defer client.Close()
+			diag.startSites()
 
 			var mu sync.Mutex
 			var outcomes []traceDialOutcome
@@ -148,6 +155,7 @@ func TestXHTTPThroughProtectedDialer(t *testing.T) {
 			if string(body) != "through xhttp" {
 				t.Fatalf("body = %q", body)
 			}
+			assertObservedSite(t, diag, sitePort)
 			mu.Lock()
 			defer mu.Unlock()
 			if len(outcomes) == 0 {
@@ -181,6 +189,36 @@ func (*engineDialer) DestIpAddress() xnet.IP { return nil }
 
 func startXray(t *testing.T, config map[string]any) *core.Instance {
 	t.Helper()
+	return startXrayWith(t, config, nil)
+}
+
+// assertObservedSite checks that the observed outbound accounted for the page
+// fetched through the tunnel. The test site shares the server's loopback
+// address, so the report names it as the server.
+func assertObservedSite(t *testing.T, diag *diagnostics, port int) {
+	t.Helper()
+	var sites siteReport
+	if err := json.Unmarshal([]byte(diag.finishSites()), &sites); err != nil {
+		t.Fatal(err)
+	}
+	if len(sites.Hosts) != 1 {
+		t.Fatalf("observed %d sites", len(sites.Hosts))
+	}
+	if h := sites.Hosts[0]; h.Host != "<server>" || h.Port != port || h.Network != "tcp" || h.BytesUp == 0 ||
+		h.BytesDown == 0 || h.Failed != 0 || h.FastestResponseMs == nil {
+		t.Fatalf("observed site = %+v", *h)
+	}
+	var snap diagSnapshot
+	if err := json.Unmarshal([]byte(diag.snapshot()), &snap); err != nil {
+		t.Fatal(err)
+	}
+	if s := snap.Sessions[0]; s.Connections != 1 || s.BytesUp == 0 || s.BytesDown == 0 || s.FirstResponseMs == nil {
+		t.Fatalf("observed session = %+v", s)
+	}
+}
+
+func startXrayWith(t *testing.T, config map[string]any, prepare func(*core.Instance)) *core.Instance {
+	t.Helper()
 	raw, err := json.Marshal(config)
 	if err != nil {
 		t.Fatal(err)
@@ -196,6 +234,9 @@ func startXray(t *testing.T, config map[string]any) *core.Instance {
 	instance, err := core.New(built)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if prepare != nil {
+		prepare(instance)
 	}
 	if err := instance.Start(); err != nil {
 		t.Fatal(err)

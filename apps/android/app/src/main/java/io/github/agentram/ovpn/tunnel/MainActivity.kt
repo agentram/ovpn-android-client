@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val uri = withContext(Dispatchers.IO) {
                     val bytes = report.toByteArray(Charsets.UTF_8)
-                    check(bytes.size <= REPORT_JSON_MAX_BYTES)
+                    check(bytes.size <= DIAGNOSTIC_MAX_BYTES * 2)
                     val folder = File(cacheDir, "connection-reports")
                     check(folder.isDirectory || folder.mkdirs())
                     val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
@@ -160,8 +160,11 @@ class MainActivity : AppCompatActivity() {
                     file.writeBytes(bytes)
                     FileProvider.getUriForFile(this@MainActivity, "$packageName.reports", file)
                 }
+                // The text travels with the file so the recipient also sees what it contains.
                 val intent = Intent(Intent.ACTION_SEND).setType("application/json")
                     .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.report_title))
+                    .putExtra(Intent.EXTRA_TEXT, getString(R.string.report_share_text))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 intent.clipData = ClipData.newUri(contentResolver, getString(R.string.report_title), uri)
                 startActivity(Intent.createChooser(intent, getString(R.string.share_report)))

@@ -72,18 +72,20 @@ internal class SubscriptionRefresh(private val context: Context) {
         try {
             val url = subscriptionUrl(source.url) ?: throw TunnelIssue("invalid_url")
             val download = client().download(url)
-            val rows = download.text?.let {
-                decodePreview(Androidbridge.inspect(it), source.url).compatible
-                    .takeIf { profiles -> profiles.isNotEmpty() } ?: throw TunnelIssue("no_compatible")
-            }.orEmpty()
-            store.update { it.replace(source, rows, download) }
+            val preview = download.text?.let { decodePreview(Androidbridge.inspect(it), source.url) }
+            if (preview != null && preview.compatible.isEmpty()) {
+                store.update { it.noteRejected(source, preview.rejected) }
+                throw TunnelIssue("no_compatible")
+            }
+            val rows = preview?.compatible.orEmpty()
+            store.update { it.replace(source, rows, download, rejected = preview?.rejected.orEmpty()) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val issue = (e as? TunnelIssue)?.code ?: "unknown"
             if (issue == "subscription_disabled") {
                 store.update { it.replace(source, emptyList(), SubscriptionDownload(null, null, null,
-                    attempted), disabled = true).noteRefreshFailure(source, attempted, issue) }
+                    attempted), disabled = true, rejected = emptyList()).noteRefreshFailure(source, attempted, issue) }
                 schedule()
             } else {
                 // Preserve the profiles and their last successful update time.

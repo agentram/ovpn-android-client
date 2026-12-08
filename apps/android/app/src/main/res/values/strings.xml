@@ -95,18 +95,9 @@
     <string name="continue_action">Continue</string>
     <string name="profile_label">Profile</string>
     <string name="profile_switch_live">O Tunnel will switch to this profile while the VPN stays on.</string>
-    <string name="diagnostic_run">Check connection</string>
-    <string name="diagnostic_running">Checking connection…</string>
     <string name="diagnostic_passed">The test site responded through the VPN.</string>
     <string name="diagnostic_failed">The check could not confirm HTTPS through the VPN. Share the report for details.</string>
-    <string name="diagnostic_unavailable">Could not confirm the VPN route. Connect and try again.</string>
     <string name="diagnostic_changed">The VPN changed during the check. Try again once connected.</string>
-    <string name="traffic_trace_start">Record traffic trace</string>
-    <string name="traffic_trace_stop">Stop tracing</string>
-    <string name="traffic_trace_intro">Records VPN packet activity until you stop it or 10 minutes pass.</string>
-    <string name="traffic_trace_open_page">Open the page that fails, then return to Help to stop tracing and share the report.</string>
-    <string name="traffic_trace_route_changed">The VPN route changed. The trace up to that point is ready to share.</string>
-    <string name="traffic_trace_ready">Traffic trace added to the report.</string>
     <string name="help_title">Help</string>
     <string name="check_ok">The last HTTPS check passed.</string>
     <string name="check_failed">The last HTTPS check failed.</string>
@@ -136,4 +127,17 @@
     <string name="ip_mode_compatibility">IPv4 compatibility</string>
     <string name="ip_mode_dual_stack">IPv4 and IPv6</string>
     <string name="ip_mode_hint">Use IPv4 compatibility when your VPN server has no IPv6. IPv6-only sites will be unavailable. Disconnect and reconnect to apply.</string>
+    <string name="collect_title">Diagnostic report</string>
+    <string name="collect_report">Collect diagnostic report</string>
+    <string name="collect_intro">Checks the connection, then records for a minute while you open the sites that do not work. Nothing is sent until you share it.</string>
+    <string name="collect_checking">Checking the connection…</string>
+    <string name="collect_recording">Now open the sites that do not work, then come back. Recording ends in %1$d s.</string>
+    <string name="collect_finish">Finish now</string>
+    <string name="collect_building">Preparing the report…</string>
+    <string name="collect_ready">The report is ready to share.</string>
+    <string name="collect_not_connected">The VPN was off, so visited sites were not recorded.</string>
+    <string name="collect_again">Collect again</string>
+    <string name="share_diagnostic_report">Share diagnostic report</string>
+    <string name="report_privacy">The report stays on this phone until you share it. It includes device and network details and the names of sites opened during recording. Access codes, keys and server addresses are removed.</string>
+    <string name="report_share_text">O Tunnel diagnostic report. It includes device and network details and the names of sites opened during recording.</string>
 </resources>

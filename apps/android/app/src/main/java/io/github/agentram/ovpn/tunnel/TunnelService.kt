@@ -58,6 +58,10 @@ internal object TunnelRuntime {
     private val mutableRoute = MutableStateFlow<DiagnosticRoute?>(null)
     val diagnosticRoute = mutableRoute.asStateFlow()
     private var engineRun = 0
+    // Read by the report on another thread; written by the service and import flows.
+    @Volatile var alwaysOn: Boolean? = null
+    @Volatile var lockdown: Boolean? = null
+    @Volatile var importRejected: List<RejectedProfile> = emptyList()
 
     fun nextEngineRun(): Int = ++engineRun
 
@@ -202,6 +206,8 @@ class TunnelService : VpnService() {
                 throw TunnelIssue("tun_failed")
             }
         tun = device
+        TunnelRuntime.alwaysOn = isAlwaysOn
+        TunnelRuntime.lockdown = isLockdownEnabled
         interfaceName = Androidbridge.interfaceName(device.fd)
         if (interfaceName.isEmpty()) {
             TunnelRuntime.record("tun_failed", ReportDetail(ReportStage.Tun))

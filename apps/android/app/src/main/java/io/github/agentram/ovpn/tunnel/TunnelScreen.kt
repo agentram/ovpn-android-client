@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -102,8 +103,7 @@ internal fun TunnelScreen(
     val work by model.work.collectAsStateWithLifecycle()
     val diagnostic by model.diagnostic.collectAsStateWithLifecycle()
     val diagnosticRoute by model.diagnosticRoute.collectAsStateWithLifecycle()
-    val trafficTrace by model.trafficTrace.collectAsStateWithLifecycle()
-    val recording = trafficTrace == TrafficTraceState.Recording
+    val collect by model.collect.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         now = SystemClock.elapsedRealtime()
@@ -161,6 +161,7 @@ internal fun TunnelScreen(
     var reportExpanded by remember { mutableStateOf(false) }
     fun showHelp() {
         reportExpanded = false
+        model.resetCollection()
         help = true
     }
     fun reportSources() = library?.subscriptions.orEmpty()
@@ -332,7 +333,7 @@ internal fun TunnelScreen(
             onDismissRequest = { help = false },
             title = { Text(stringResource(R.string.help_title)) },
             text = {
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (library?.profiles.isNullOrEmpty() && tunnel.profileId == null) {
                         Text(stringResource(R.string.subscription_intro))
@@ -349,34 +350,8 @@ internal fun TunnelScreen(
                         }
                         Text(stringResource(next))
                     }
-                    OutlinedButton(
-                        onClick = if (recording) model::stopTraffic else model::recordTraffic,
-                        enabled = recording || (diagnosticRoute != null && !diagnostic.running),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(if (recording) R.string.traffic_trace_stop else R.string.traffic_trace_start))
-                    }
-                    val traceHint = when (trafficTrace) {
-                        TrafficTraceState.Recording -> R.string.traffic_trace_open_page
-                        TrafficTraceState.Ready ->
-                            if (TunnelRuntime.reports.trafficTrace?.end == TrafficTraceEnd.RouteChanged)
-                                R.string.traffic_trace_route_changed else R.string.traffic_trace_ready
-                        TrafficTraceState.Unavailable -> R.string.diagnostic_unavailable
-                        TrafficTraceState.Idle -> if (diagnosticRoute == null) null else R.string.traffic_trace_intro
-                    }
-                    traceHint?.let { Text(stringResource(it)) }
-                    OutlinedButton(onClick = model::runDiagnostic, enabled = !diagnostic.running && !recording,
-                        modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (diagnostic.running) R.string.diagnostic_running else R.string.diagnostic_run))
-                    }
-                    val result = when (diagnostic.outcomeFor(diagnosticRoute)) {
-                        DiagnosticOutcome.Passed -> R.string.diagnostic_passed
-                        DiagnosticOutcome.Failed -> R.string.diagnostic_failed
-                        DiagnosticOutcome.Unavailable -> R.string.diagnostic_unavailable
-                        DiagnosticOutcome.RouteChanged -> R.string.diagnostic_changed
-                        null -> null
-                    }
-                    result?.let { Text(stringResource(it)) }
+                    DiagnosticCollection(collect, diagnostic.outcomeFor(diagnosticRoute), model::collectReport,
+                        model::finishCollecting, shareReport)
                     TextButton(onClick = { reportExpanded = !reportExpanded }) {
                         Text(stringResource(if (reportExpanded) R.string.hide_technical_details else R.string.show_technical_details))
                     }
@@ -384,8 +359,9 @@ internal fun TunnelScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { shareReport(connectionReportJson(BuildConfig.VERSION_NAME, Androidbridge.coreVersion(),
-                    Build.VERSION.SDK_INT, BuildConfig.VERSION_CODE, TunnelRuntime.reports, reportSources(), work.issue)) }, enabled = !diagnostic.running && !recording) { Text(stringResource(R.string.share_report)) }
+                TextButton(onClick = { model.shareNow(shareReport) }, enabled = !collect.busy) {
+                    Text(stringResource(R.string.share_report))
+                }
             },
             dismissButton = { TextButton(onClick = { help = false }) { Text(stringResource(R.string.close)) } },
         )
@@ -684,6 +660,51 @@ private fun Signal(text: String, symbol: String, color: Color, reservedLabels: L
                 }
                 Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticCollection(
+    state: CollectState,
+    check: DiagnosticOutcome?,
+    collect: () -> Unit,
+    finish: () -> Unit,
+    share: (String) -> Unit,
+) {
+    HorizontalDivider()
+    Text(stringResource(R.string.collect_title), style = MaterialTheme.typography.titleSmall)
+    when (state.step) {
+        CollectStep.Idle -> Text(stringResource(R.string.collect_intro))
+        CollectStep.Checking -> Text(stringResource(R.string.collect_checking))
+        CollectStep.Recording -> Text(stringResource(R.string.collect_recording, state.secondsLeft))
+        CollectStep.Building -> Text(stringResource(R.string.collect_building))
+        CollectStep.Ready -> {
+            Text(stringResource(R.string.collect_ready))
+            val result = when (check) {
+                DiagnosticOutcome.Passed -> R.string.diagnostic_passed
+                DiagnosticOutcome.Failed -> R.string.diagnostic_failed
+                DiagnosticOutcome.RouteChanged -> R.string.diagnostic_changed
+                DiagnosticOutcome.Unavailable, null -> null
+            }
+            result?.let { Text(stringResource(it)) }
+            if (state.end == CollectionEnd.NotConnected) Text(stringResource(R.string.collect_not_connected))
+        }
+    }
+    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    when (state.step) {
+        CollectStep.Recording -> OutlinedButton(onClick = finish, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.collect_finish))
+        }
+        CollectStep.Ready -> {
+            Text(stringResource(R.string.report_privacy), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { state.report?.let(share) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.share_diagnostic_report))
+            }
+            TextButton(onClick = collect) { Text(stringResource(R.string.collect_again)) }
+        }
+        else -> Button(onClick = collect, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.collect_report))
         }
     }
 }

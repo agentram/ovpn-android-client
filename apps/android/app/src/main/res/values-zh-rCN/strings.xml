@@ -95,18 +95,9 @@
     <string name="continue_action">继续</string>
     <string name="profile_label">配置</string>
     <string name="profile_switch_live">VPN 将保持开启，O Tunnel 会切换到此配置。</string>
-    <string name="diagnostic_run">检查连接</string>
-    <string name="diagnostic_running">正在检查连接…</string>
     <string name="diagnostic_passed">测试网站已通过 VPN 响应。</string>
     <string name="diagnostic_failed">检查未能确认 HTTPS 流量通过 VPN。请分享报告以查看详情。</string>
-    <string name="diagnostic_unavailable">无法确认 VPN 路由。请连接后重试。</string>
     <string name="diagnostic_changed">检查期间 VPN 连接发生变化。请连接后重试。</string>
-    <string name="traffic_trace_start">记录流量跟踪</string>
-    <string name="traffic_trace_stop">停止跟踪</string>
-    <string name="traffic_trace_intro">记录 VPN 数据包活动，直到手动停止或满 10 分钟。</string>
-    <string name="traffic_trace_open_page">打开出错的网页，再返回“帮助”停止跟踪并分享报告。</string>
-    <string name="traffic_trace_route_changed">VPN 路由已变更。变更前的跟踪记录可供分享。</string>
-    <string name="traffic_trace_ready">已将流量跟踪添加到报告。</string>
     <string name="help_title">帮助</string>
     <string name="check_ok">上次 HTTPS 检查通过。</string>
     <string name="check_failed">上次 HTTPS 检查失败。</string>
@@ -136,4 +127,17 @@
     <string name="ip_mode_compatibility">IPv4 兼容模式</string>
     <string name="ip_mode_dual_stack">IPv4 和 IPv6</string>
     <string name="ip_mode_hint">如果 VPN 服务器不支持 IPv6，请使用 IPv4 兼容模式。仅支持 IPv6 的网站将无法访问。断开并重新连接后生效。</string>
+    <string name="collect_title">诊断报告</string>
+    <string name="collect_report">收集诊断报告</string>
+    <string name="collect_intro">先检查连接，然后在您打开无法访问的网站时记录一分钟。在您分享之前不会发送任何内容。</string>
+    <string name="collect_checking">正在检查连接…</string>
+    <string name="collect_recording">现在请打开无法访问的网站，然后返回。记录将在 %1$d 秒后结束。</string>
+    <string name="collect_finish">立即结束</string>
+    <string name="collect_building">正在准备报告…</string>
+    <string name="collect_ready">报告已准备好，可以分享。</string>
+    <string name="collect_not_connected">VPN 未开启，因此未记录访问的网站。</string>
+    <string name="collect_again">重新收集</string>
+    <string name="share_diagnostic_report">分享诊断报告</string>
+    <string name="report_privacy">报告会保存在此手机上，直到您分享。其中包含设备和网络信息以及记录期间打开的网站名称。访问码、密钥和服务器地址会被移除。</string>
+    <string name="report_share_text">O Tunnel 诊断报告。其中包含设备和网络信息以及记录期间打开的网站名称。</string>
 </resources>

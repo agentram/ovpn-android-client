@@ -24,7 +24,12 @@ internal data class PreviewRow(
 
 internal data class ImportPreview(val rows: List<PreviewRow>, val source: String?, val download: SubscriptionDownload? = null) {
     val compatible: List<Profile> get() = rows.mapNotNull { it.profile }
+    val rejected: List<RejectedProfile> get() = rows.mapNotNull { row ->
+        row.issue?.let { RejectedProfile(row.name, row.transport, it) }
+    }.take(MAX_REJECTED)
 }
+
+private const val MAX_REJECTED = 50
 
 internal class TunnelIssue(val code: String) : Exception(code)
 
@@ -32,6 +37,7 @@ internal data class Subscription(
     val id: String, val url: String, val profiles: List<Profile>, val updatedAt: Long = 0,
     val supportId: String? = null, val revision: String? = null, val disabled: Boolean = false,
     val attemptedAt: Long = 0, val refreshIssue: String? = null,
+    val rejected: List<RejectedProfile> = emptyList(),
 ) {
     val host: String get() = java.net.URI(url).host
 }
@@ -59,9 +65,9 @@ internal data class Library(
             val existing = subscriptions.firstOrNull { it.url == source }
             if (existing == null) {
                 val entry = Subscription(UUID.randomUUID().toString(), source, emptyList())
-                copy(subscriptions = subscriptions + entry.withProfiles(profiles, preview.download))
+                copy(subscriptions = subscriptions + entry.withProfiles(profiles, preview.download, preview.rejected))
             } else {
-                replace(existing, profiles, preview.download)
+                replace(existing, profiles, preview.download, rejected = preview.rejected)
             }
         }
         if (source != null && needsNewAccess) {
@@ -76,9 +82,12 @@ internal data class Library(
         return if (this.profiles.isEmpty()) next.copy(selected = next.profiles.firstOrNull()?.id) else next
     }
 
-    fun replace(original: Subscription, profiles: List<Profile>, download: SubscriptionDownload? = null, disabled: Boolean = false): Library {
+    fun replace(
+        original: Subscription, profiles: List<Profile>, download: SubscriptionDownload? = null, disabled: Boolean = false,
+        rejected: List<RejectedProfile> = original.rejected,
+    ): Library {
         if (subscriptions.none { it.id == original.id && it.url == original.url }) throw TunnelIssue("source_removed")
-        val replacement = original.withProfiles(profiles, download).copy(disabled = disabled)
+        val replacement = original.withProfiles(profiles, download, rejected).copy(disabled = disabled)
         val updated = copy(
             subscriptions = subscriptions.map {
                 if (it.id == original.id) replacement else it
@@ -97,11 +106,16 @@ internal data class Library(
             else it
         })
 
+    fun noteRejected(source: Subscription, rejected: List<RejectedProfile>): Library =
+        copy(subscriptions = subscriptions.map {
+            if (it.id == source.id && it.url == source.url) it.copy(rejected = rejected) else it
+        })
+
     private fun clearInvalidSelection() = if (selected != null && active == null) copy(selected = null) else this
 }
 
-private fun Subscription.withProfiles(rows: List<Profile>, download: SubscriptionDownload?) =
-    copy(profiles = rows.map { it.copy(id = "$id/${it.id}") }, updatedAt = download?.updatedAt ?: updatedAt,
+private fun Subscription.withProfiles(rows: List<Profile>, download: SubscriptionDownload?, rejected: List<RejectedProfile>) =
+    copy(profiles = rows.map { it.copy(id = "$id/${it.id}") }, rejected = rejected, updatedAt = download?.updatedAt ?: updatedAt,
         supportId = download?.supportId ?: supportId, revision = download?.revision ?: revision, disabled = false,
         attemptedAt = download?.updatedAt ?: attemptedAt, refreshIssue = null)
 
@@ -130,6 +144,9 @@ internal fun Library.encode(): ByteArray = JSONObject()
         JSONObject().put("id", it.id).put("url", it.url).put("profiles", it.profiles.toJson())
             .put("updatedAt", it.updatedAt).put("supportId", it.supportId).put("revision", it.revision).put("disabled", it.disabled)
             .put("attemptedAt", it.attemptedAt).put("refreshIssue", it.refreshIssue)
+            .put("rejected", JSONArray(it.rejected.map { row ->
+                JSONObject().put("name", row.name).put("transport", row.transport).put("issue", row.issue)
+            }))
     })).toString().toByteArray(Charsets.UTF_8)
 
 internal fun decodeLibrary(raw: ByteArray, persistMigration: (Library) -> Unit = {}): Library {
@@ -140,7 +157,12 @@ internal fun decodeLibrary(raw: ByteArray, persistMigration: (Library) -> Unit =
         Subscription(it.getString("id"), it.getString("url"), it.getJSONArray("profiles").profiles(),
             it.optLong("updatedAt"), it.optString("supportId").ifEmpty { null },
             it.optString("revision").ifEmpty { null }, it.optBoolean("disabled"),
-            it.optLong("attemptedAt"), safeRefreshIssue(it.optString("refreshIssue").ifEmpty { null }))
+            it.optLong("attemptedAt"), safeRefreshIssue(it.optString("refreshIssue").ifEmpty { null }),
+            // Report-only rows: a malformed entry is skipped instead of failing the whole library.
+            it.optJSONArray("rejected")?.let { rows -> (0 until rows.length()).mapNotNull(rows::optJSONObject) }
+                .orEmpty().take(MAX_REJECTED).map { row ->
+                    RejectedProfile(row.optString("name"), row.optString("transport"), row.optString("issue"))
+                })
     }.partition {
         legacyAccount && subscriptionUrl(it.url)?.encodedPath == "/account/profiles"
     }

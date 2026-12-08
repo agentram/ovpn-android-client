@@ -6,7 +6,7 @@ O Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN
 
 Use a dedicated OVPN deployment with disposable access. Verify HTTPS and DNS, TCP and UDP, and IPv4 and IPv6 from a separate app over both transports. Reject an incorrect REALITY key and an untrusted TLS certificate. Confirm Disconnect and permission revocation remove the TUN. Switch Wi-Fi and mobile data and verify the same profile recovers without direct traffic during the handover.
 
-Activate with a setup code and a QR image. Try the camera on a physical phone and verify that a second installation cannot use the same code. Import a VLESS link and a mixed subscription. Refresh a subscription with a removed or replaced active profile, then try an unavailable URL and a malformed response. Check profile switching, the report preview, permission denial, sleep and resume, all three languages, both themes, large fonts and TalkBack. Record platform version, test result and sanitized failure stage. Use an ARM64 phone and check the 16 KiB build on a compatible device or emulator.
+Activate with a setup code and a QR image. Try the camera on a physical phone and verify that a second installation cannot use the same code. Import a VLESS link and a mixed subscription. Refresh a subscription with a removed or replaced active profile, then try an unavailable URL and a malformed response. Check profile switching, the diagnostic report flow, permission denial, sleep and resume, all three languages, both themes, large fonts and TalkBack. Record platform version, test result and sanitized failure stage. Use an ARM64 phone and check the 16 KiB build on a compatible device or emulator.
 
 ## Upload bundle
 

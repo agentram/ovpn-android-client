@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Help has one **Collect diagnostic report** flow: it checks three HTTPS targets, records the sites opened for a minute and shares one JSON file with a short summary on top (schema 2).
+- The report adds the app build and Core pin, device, power saving, VPN permission and always-on state, network type, IP families, DNS, MTU and private DNS, every imported or rejected profile with its transport, subscription refresh results, engine runs with traffic totals, a connection timeline, per-site outcomes and recent engine warnings.
+- Server addresses, user IDs, keys, paths, subscription links and access codes are removed before the report is shown or shared; unknown public DNS addresses are reduced to their family.
+- Rejected subscription profiles are kept with their reason so the report can list them.
+
 ## 0.2.4
 
 - Compile against Android API 37.2, required by Compose 1.13. Local builds need SDK package `platforms;android-37.2`.

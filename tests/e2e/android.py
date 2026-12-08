@@ -282,6 +282,8 @@ def tunnels(emulator, directory):
         check(emulator.vpn() == first, f"Switching to {profile} replaced the Android VPN network")
         check(emulator.egress(via_tunnel) == "::1", f"External HTTPS client did not use {profile} egress")
 
+    diagnostic_report(emulator)
+
     emulator.select("Refused")
     emulator.find("Refused")
     emulator.find("VPN is on · HTTPS check failed", 65)
@@ -290,18 +292,18 @@ def tunnels(emulator, directory):
     emulator.capture("connection-error")
     emulator.tap("Help")
     emulator.tap("Share report")
-    until(lambda: "ChooserActivity" in emulator.shell("dumpsys", "activity", "activities"),
-          "Android share sheet")
     folder = "cache/connection-reports"
-    files = emulator.shell("run-as", PACKAGE, "ls", folder).splitlines()
+    # A closed share sheet can still be listed by dumpsys, so wait for the file itself.
+    files = until(lambda: report_files(emulator, folder), "Exported JSON report")
     check(len(files) == 1 and re.fullmatch(r"o-tunnel-[A-Za-z0-9-]+\.json", files[0]),
           "Expected one exported JSON report")
     report = emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}")
     decoded = json.loads(report)
-    build = decoded.get("build", {})
-    check(decoded.get("schemaVersion") == 1 and build.get("engineVersion") and build.get("androidApi") == 36,
+    check(decoded.get("schemaVersion") == 2 and decoded.get("app", {}).get("engineVersion") and
+          decoded.get("device", {}).get("androidApi") == 36 and decoded.get("connection", {}).get("events"),
           "Report lacks connection context")
-    check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test|\bRefused\b', report),
+    check(decoded.get("tunnel", {}).get("issue") == "probe_failed", "Report lacks the failed check")
+    check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test', report),
           "Report leaked credentials or profile addresses")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.tap("Close")
@@ -312,6 +314,53 @@ def tunnels(emulator, directory):
     check(emulator.egress(direct) == baseline, "Disconnect did not restore direct egress")
     print("PASS independent HTTPS client egress changes through REALITY/TLS and restores on disconnect", flush=True)
     print("PASS private HTTPS through REALITY and TLS, stable TUN, invalid identity and safe report", flush=True)
+
+
+def report_files(emulator, folder):
+    try:
+        return emulator.shell("run-as", PACKAGE, "ls", folder).splitlines()
+    except AssertionError:
+        return []
+
+
+def diagnostic_report(emulator):
+    """Collect the one-button report while a page is opened, as a user would."""
+    emulator.tap("Help")
+    emulator.tap("Collect diagnostic report")
+    emulator.find("Finish now", 60)
+    emulator.shell("am", "start", "-a", "android.intent.action.VIEW",
+                   "-d", "https://www.gstatic.com/ovpn-egress-test?browser=1")
+    emulator.find("Website opened through O Tunnel")
+    emulator.launch()
+    emulator.tap("Finish now")
+    emulator.tap("Share diagnostic report", 60)
+    until(lambda: "ChooserActivity" in emulator.shell("dumpsys", "activity", "activities"),
+          "Android share sheet")
+    folder = "cache/connection-reports"
+    files = until(lambda: report_files(emulator, folder), "Exported diagnostic report")
+    check(len(files) == 1 and re.fullmatch(r"o-tunnel-[A-Za-z0-9-]+\.json", files[0]),
+          "Expected one exported diagnostic report")
+    report = emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}")
+    decoded = json.loads(report)
+    hosts = {(h.get("host"), h.get("port")) for h in decoded.get("sites", {}).get("hosts", [])}
+    sessions = decoded.get("engine", {}).get("sessions", [])
+    check(decoded.get("schemaVersion") == 2 and decoded.get("summary") and decoded.get("collection", {}).get("end") == "Manual",
+          "Diagnostic report lacks its summary or collection details")
+    check(("www.gstatic.com", 443) in hosts, "Diagnostic report lacks the site opened during recording")
+    check(any(c.get("outcome") == "Passed" and c.get("path") == "Vpn" for c in decoded.get("checks", [])),
+          "Diagnostic report lacks a passed check through the VPN")
+    check(sessions and sessions[-1].get("bytesDown", 0) > 0 and decoded["profiles"]["selected"],
+          "Diagnostic report lacks engine traffic or the selected profile")
+    check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test', report),
+          "Diagnostic report leaked credentials or profile addresses")
+    directory = os.environ.get("OVPN_E2E_REPORTS")
+    if directory:
+        Path(directory).mkdir(exist_ok=True, parents=True)
+        (Path(directory) / "android-diagnostic-report.json").write_text(json.dumps(decoded, indent=2) + "\n")
+    emulator.shell("input", "keyevent", "KEYCODE_BACK")
+    emulator.tap("Close")
+    emulator.shell("run-as", PACKAGE, "rm", "-r", folder)
+    print("PASS one-button diagnostic report records opened sites without access data", flush=True)
 
 
 def replay_and_qr(emulator, code, qr):

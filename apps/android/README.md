@@ -4,7 +4,7 @@ O Tunnel is the Android client for an existing OVPN installation. On first launc
 
 Administrators can issue a [one-time setup code](https://github.com/agentram/ovpn/blob/main/docs/subscriptions.md#activate-o-tunnel) for a published user subscription. The app also accepts existing VLESS links and HTTPS subscriptions. Use **Settings → Manage access** to add or refresh profiles.
 
-Choose **Change profile** on the home screen to try another TCP/TLS or TCP/REALITY profile. Open **Problem report** to review and optionally share the latest connection results. Reports are prepared on the phone without profile names, addresses, URLs or keys.
+Choose **Change profile** on the home screen to try another TCP/TLS or TCP/REALITY profile. In **Help**, **Collect diagnostic report** checks the connection, records the sites opened for a minute and shares one JSON file. The report stays on the phone until shared. It includes profile names, device and network details and visited site names, but no server addresses, user IDs, keys, paths or subscription links.
 
 ## Build and install
 
