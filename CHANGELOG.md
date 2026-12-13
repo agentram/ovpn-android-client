@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.5
+
+- A connect, profile switch or reconnect settles within 25 seconds. Retries inside that time are silent; the app shows one reason: no internet, server not found, server did not answer, sites do not open through the server, or blocked by phone settings.
+- After a failed connect or profile switch the VPN turns off, so the regular internet works, and Home offers **Try ⟨next profile⟩**. Profiles are never switched automatically.
+- While connected the app checks every 60 seconds, repeats a failed check after 10 seconds and reconnects once before it shows a problem.
+- Changing the connection mode (IPv4 compatibility / IPv4 and IPv6) while connected reconnects with the new routes.
+- A subscription refresh that changes or removes the running profile continues with the profile of the same name, or the first one of the list, instead of disconnecting.
+
 ## 0.3.4
 
 - Release docs list TCP/TLS, TCP/REALITY and XHTTP with VLESS Encryption as the supported transports; there is no separate Play build.

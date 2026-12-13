@@ -14,7 +14,7 @@ class ProfilesTest {
     private val tls = Profile("tls-id", "TLS", "example.test", "tls", "fixture-tls")
     private val reality = Profile("reality-id", "REALITY", "example.test", "reality", "fixture-reality")
 
-    @Test fun refreshKeepsRenamedProfileButClearsChangedOrRemovedSelection() {
+    @Test fun refreshKeepsTheSelectionOnAChangedOrRemovedProfile() {
         val initial = Library().import(
             ImportPreview(listOf(tls.row(), reality.row(), PreviewRow("XHTTP", tls.host, "xhttp", "xhttp_unencrypted", null)), endpoint),
         )
@@ -22,9 +22,13 @@ class ProfilesTest {
         val renamed = initial.replace(source, listOf(tls.copy(name = "New name"), reality))
         assertEquals(initial.selected, renamed.selected)
         assertEquals("New name", renamed.active?.name)
+        // A running VPN continues with the same name, else with the first profile of the list.
         val changed = initial.replace(source, listOf(tls.copy(id = "new-id"), reality))
-        assertNull(changed.selected)
-        assertNull(initial.replace(source, listOf(tls.copy(link = "new-credential"), reality)).selected)
+        assertEquals("TLS", changed.active?.name)
+        assertNotEquals(initial.selected, changed.selected)
+        val newCredential = initial.replace(source, listOf(tls.copy(link = "new-credential"), reality))
+        assertEquals("new-credential", newCredential.active?.link)
+        assertEquals("REALITY", initial.replace(source, listOf(reality)).active?.name)
         assertNull(initial.replace(source, emptyList()).selected)
         assertEquals(initial, decodeLibrary(initial.encode()))
     }

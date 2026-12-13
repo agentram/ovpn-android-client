@@ -93,7 +93,11 @@ internal data class Library(
                 if (it.id == original.id) replacement else it
             },
         ).clearInvalidSelection()
-        return if (active != null && updated.active?.connectionLink != active?.connectionLink) updated.copy(selected = null) else updated
+        if (active == null || updated.active?.connectionLink == active?.connectionLink) return updated
+        // The selected profile changed or left the list: continue with the same name if it is
+        // still there, else with the first profile of this list, so a running VPN keeps going.
+        val same = updated.active ?: replacement.profiles.firstOrNull { it.name == active?.name }
+        return updated.copy(selected = (same ?: replacement.profiles.firstOrNull())?.id)
     }
 
     fun removeProfile(id: String) = copy(manual = manual.filterNot { it.id == id }, cachedAccess = cachedAccess.filterNot { it.id == id }).clearInvalidSelection()

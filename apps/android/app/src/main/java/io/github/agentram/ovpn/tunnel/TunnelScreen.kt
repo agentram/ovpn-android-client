@@ -215,6 +215,13 @@ internal fun TunnelScreen(
                         Home(data, tunnel, presentation, work.working,
                             connect = { id -> if (explainedPermission) connect(id) else permissionExplanation = id },
                             disconnect = { stopping = true; disconnect() }, retry = retry,
+                            tryProfile = { id ->
+                                model.select(id)
+                                // While the VPN is on, selecting switches it; otherwise connect the new profile.
+                                if (tunnel.profileId == null) {
+                                    if (explainedPermission) connect(id) else permissionExplanation = id
+                                }
+                            },
                             enterCode = { model.dismiss(); paste = true }, scan = { qr = true }, resume = model::retrySetup,
                             showProfiles = { page = Page.Profiles },
                             whereCode = { codeHelp = true })
@@ -381,7 +388,7 @@ internal fun TunnelScreen(
 @Composable
 private fun Home(
     library: Library, tunnel: TunnelState, presentation: ConnectionPresentation, working: Boolean,
-    connect: (String) -> Unit, disconnect: () -> Unit, retry: () -> Unit,
+    connect: (String) -> Unit, disconnect: () -> Unit, retry: () -> Unit, tryProfile: (String) -> Unit,
     enterCode: () -> Unit, scan: () -> Unit, resume: () -> Unit,
     showProfiles: () -> Unit, whereCode: () -> Unit,
 ) {
@@ -461,9 +468,22 @@ private fun Home(
                     Text(stringResource(R.string.route_held), style = MaterialTheme.typography.bodyMedium)
                 }
                 tunnel.issue?.let { Text(stringResource(issueLabel(it)), style = MaterialTheme.typography.bodyMedium) }
+                if (phase == Phase.Error && !engaged) {
+                    Text(stringResource(R.string.regular_internet), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if ((phase == Phase.Error || phase == Phase.Unverified) && selected != null) {
-                    TextButton(onClick = { if (engaged) retry() else connect(selected.id) }, enabled = !working) {
-                        Text(stringResource(R.string.retry))
+                    val next = nextProfile(library.profiles, selected.id)
+                        ?.takeIf { failureReason(tunnel.issue).suggestsAnotherProfile }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (next != null) {
+                            Button(onClick = { tryProfile(next.id) }, enabled = !working) {
+                                Text(stringResource(R.string.try_profile, next.name))
+                            }
+                        }
+                        TextButton(onClick = { if (engaged) retry() else connect(selected.id) }, enabled = !working) {
+                            Text(stringResource(R.string.retry))
+                        }
                     }
                 }
             }

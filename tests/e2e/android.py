@@ -248,6 +248,21 @@ def android(lab):
             emulator.run("reverse", "--remove", f"tcp:{listen_port}")
 
 
+def vpn_has_ipv6(emulator):
+    return "fd6d:9b2a:4f00::1" in emulator.shell("ip", "-6", "addr", "show")
+
+
+def ip_mode(emulator, label, ipv6):
+    """Changing the IP mode while connected reconnects with the new routes."""
+    emulator.tap("Settings")
+    emulator.tap(label)
+    emulator.tap("Back")
+    until(lambda: vpn_has_ipv6(emulator) == ipv6, f"VPN interface applies {label} without a manual reconnect")
+    emulator.find("VPN is on · HTTPS verified", 40)
+    check(emulator.vpn() is not None, f"Changing to {label} turned the VPN off")
+    print(f"PASS {label} applies while connected", flush=True)
+
+
 def onboarding(emulator, code):
     emulator.find("Add subscription")
     emulator.capture("activation")
@@ -282,6 +297,11 @@ def tunnels(emulator, directory):
     emulator.capture("connected")
     if os.environ.get("OVPN_E2E_ANDROID_BROWSER") == "1":
         emulator.check_browser()
+    ip_mode(emulator, "IPv4 compatibility", ipv6=False)
+    ip_mode(emulator, "IPv4 and IPv6", ipv6=True)
+    check(emulator.egress(via_tunnel) == "::1", "External HTTPS client did not use REALITY egress after IP mode changes")
+    first = emulator.vpn()
+
     before = hits.stat().st_size
     emulator.select("Backup")
     emulator.find("Backup")
@@ -303,9 +323,13 @@ def tunnels(emulator, directory):
 
     emulator.select("Refused")
     emulator.find("Refused")
-    emulator.find("VPN is on · HTTPS check failed", 65)
-    check(emulator.button_bounds("Disconnect") == action_bounds, "The VPN action moved after the check failed")
-    check(emulator.vpn() == first, "Rejected identity removed the VPN route while attempting recovery")
+    switched = time.monotonic()
+    emulator.find("Connected to the server, but sites do not open through it. Try another profile.", 40)
+    check(time.monotonic() - switched < 35, "A failed profile did not settle within the connect budget")
+    until(lambda: emulator.vpn() is None, "A failed profile switch turns the VPN off")
+    check(emulator.egress(direct) == baseline, "The regular internet did not return after a failed profile")
+    check(emulator.button_bounds("Connect") == action_bounds, "The VPN action moved after the connect failed")
+    emulator.find("Try Fallback")
     emulator.capture("connection-error")
     emulator.tap("Help")
     emulator.tap("Share report")
@@ -324,6 +348,9 @@ def tunnels(emulator, directory):
           "Report leaked credentials or profile addresses")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.tap("Close")
+    emulator.tap("Try Fallback")
+    emulator.find("VPN is on · HTTPS verified", 40)
+    check(emulator.vpn() is not None, "Try another profile did not connect")
     emulator.tap("Disconnect")
     emulator.find("VPN is off")
     check(emulator.button_bounds("Connect") == action_bounds, "Disconnecting moved or resized the VPN action")

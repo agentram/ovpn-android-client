@@ -15,7 +15,7 @@ import javax.net.ssl.SSLException
 internal enum class ConnectionNetwork { Wifi, Mobile, Wired, Unknown }
 internal enum class ReportTransport { Tls, Reality, XhttpPlain, XhttpEncrypted, Unknown }
 internal enum class ReportStage { State, Tun, EndpointDns, Engine, Https, Restart }
-internal enum class RestartReason { ProfileChanged, NetworkSelected, NetworkChanged, NetworkLost, ManualRetry }
+internal enum class RestartReason { ProfileChanged, NetworkSelected, NetworkChanged, NetworkLost, ManualRetry, SettingsChanged, CheckFailed }
 internal enum class ReportIp { IPv4, IPv6 }
 internal enum class ProbeTarget { Primary, Secondary }
 internal enum class ProbeOutcome { Passed, Dns, Tls, Timeout, Socket, Http, Io }
@@ -87,7 +87,7 @@ internal data class ReportEvent(
 private val issueCodes = setOf(
     "profile_changed", "permission_denied", "permission_revoked", "foreground_failed", "tun_failed",
     "endpoint_dns", "network_missing", "socket_protection", "probe_failed", "engine_start",
-    "engine_config", "engine_busy", "invalid_profile", "service_failed",
+    "engine_config", "engine_busy", "invalid_profile", "service_failed", "server_unreachable", "connect_timeout",
 )
 
 internal data class RecentProfileReport(

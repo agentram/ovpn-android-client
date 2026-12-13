@@ -42,6 +42,7 @@ internal fun issueLabel(code: String) = when (code) {
     "network_missing" -> R.string.network_missing
     "socket_protection" -> R.string.socket_protection
     "probe_failed" -> R.string.probe_failed
+    "server_unreachable", "connect_timeout" -> R.string.server_unreachable
     "engine_config", "engine_start", "engine_busy" -> R.string.engine_failed
     "storage_failed" -> R.string.storage_failed
     "storage_full" -> R.string.storage_full

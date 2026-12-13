@@ -16,7 +16,7 @@ internal fun connectionPresentation(
     now: Long,
 ): ConnectionPresentation {
     val age = tunnel.checkedAt?.let { now - it }
-    val stale = tunnel.checkPassed != null && (age == null || age !in 0 until TunnelRuntime.CHECK_INTERVAL)
+    val stale = tunnel.checkPassed != null && (age == null || age !in 0 until ConnectionPolicy.CHECK_STALE_MS)
     val phase = when {
         stopping || tunnel.phase == Phase.Disconnecting -> Phase.Disconnecting
         tunnel.profileId != null && selectedProfile != null && tunnel.profileId != selectedProfile -> Phase.Switching

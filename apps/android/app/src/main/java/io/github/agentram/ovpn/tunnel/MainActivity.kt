@@ -89,8 +89,12 @@ class MainActivity : AppCompatActivity() {
                     setLanguage = ::changeLanguage,
                     ipv4Only = ipv4Only,
                     setIpv4Only = {
-                        settings.edit { putBoolean(IPV4_ONLY_SETTING, it) }
-                        ipv4Only = it
+                        if (it != ipv4Only) {
+                            settings.edit(commit = true) { putBoolean(IPV4_ONLY_SETTING, it) }
+                            ipv4Only = it
+                            // The service reads the mode when it builds the VPN interface.
+                            TunnelService.reconfigure(this)
+                        }
                     },
                     connect = ::connect,
                     disconnect = { TunnelService.stop(this) },

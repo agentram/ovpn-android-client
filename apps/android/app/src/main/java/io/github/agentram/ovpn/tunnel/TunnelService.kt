@@ -26,11 +26,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -51,7 +53,7 @@ internal data class TunnelState(
 )
 
 internal object TunnelRuntime {
-    const val CHECK_INTERVAL = 120_000L
+    const val CHECK_INTERVAL = ConnectionPolicy.CHECK_INTERVAL_MS
     private val mutable = MutableStateFlow(TunnelState())
     val state = mutable.asStateFlow()
     val reports = ConnectionHistory()
@@ -105,13 +107,21 @@ class TunnelService : VpnService() {
     private var observing = false
     private var foreground = false
     private var lastStartId = 0
+    // The profile whose check last passed in this session; null until a connect works.
+    private var verifiedProfile: String? = null
+
+    private enum class Mode(val phase: Phase) {
+        Connect(Phase.Connecting), Switch(Phase.Switching), Reconnect(Phase.Reconnecting)
+    }
 
     private sealed interface Command {
         data class Start(val id: String) : Command
-        data class Stop(val issue: String? = null) : Command
+        /** [from] is the worker that gave up; a later worker ignores it. */
+        data class Stop(val issue: String? = null, val from: Job? = null) : Command
         data class Capabilities(val network: Network, val caps: NetworkCapabilities?) : Command
         data object LibraryChanged : Command
         data object Retry : Command
+        data object Reconfigure : Command
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -132,10 +142,11 @@ class TunnelService : VpnService() {
                 try {
                     when (command) {
                         is Command.Start -> connect(command.id)
-                        is Command.Stop -> disconnect(command.issue)
+                        is Command.Stop -> if (command.from == null || command.from === worker) disconnect(command.issue)
                         is Command.Capabilities -> networkChanged(command)
                         Command.LibraryChanged -> libraryChanged()
-                        Command.Retry -> if (active != null) restart(true, reason = RestartReason.ManualRetry)
+                        Command.Retry -> if (active != null) restart(RestartReason.ManualRetry)
+                        Command.Reconfigure -> reconfigure()
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -173,6 +184,7 @@ class TunnelService : VpnService() {
             }
             STOP -> commands.trySend(Command.Stop())
             RETRY -> commands.trySend(Command.Retry)
+            RECONFIGURE -> if (foreground) commands.trySend(Command.Reconfigure) else stopSelfResult(startId)
             else -> stopSelfResult(startId)
         }
         return START_NOT_STICKY
@@ -187,7 +199,22 @@ class TunnelService : VpnService() {
             ?: throw TunnelIssue("profile_changed")
         if (prepare(this) != null) throw TunnelIssue("permission_denied")
         active = profile
+        verifiedProfile = null
         status(Phase.Connecting)
+        tun = establishTun()
+        TunnelRuntime.alwaysOn = isAlwaysOn
+        TunnelRuntime.lockdown = isLockdownEnabled
+        cm.registerNetworkCallback(
+            NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
+            networkCallback,
+        )
+        observing = true
+        restart()
+    }
+
+    /** Builds the VPN interface for the current IP mode; replaces an existing one. */
+    private fun establishTun(): ParcelFileDescriptor {
         val ipv4Only = getSharedPreferences("settings", Context.MODE_PRIVATE)
             .getBoolean(IPV4_ONLY_SETTING, BuildConfig.DEFAULT_IPV4_ONLY)
         val builder = Builder().setSession(getString(R.string.app_name))
@@ -202,38 +229,48 @@ class TunnelService : VpnService() {
             builder.addAddress("fd6d:9b2a:4f00::1", 126).addRoute("::", 0)
         }
         val device = builder.establish() ?: run {
-                TunnelRuntime.record("tun_failed", ReportDetail(ReportStage.Tun))
-                throw TunnelIssue("tun_failed")
-            }
-        tun = device
-        TunnelRuntime.alwaysOn = isAlwaysOn
-        TunnelRuntime.lockdown = isLockdownEnabled
-        interfaceName = Androidbridge.interfaceName(device.fd)
-        if (interfaceName.isEmpty()) {
             TunnelRuntime.record("tun_failed", ReportDetail(ReportStage.Tun))
             throw TunnelIssue("tun_failed")
         }
+        val name = Androidbridge.interfaceName(device.fd)
+        if (name.isEmpty()) {
+            runCatching { device.close() }
+            TunnelRuntime.record("tun_failed", ReportDetail(ReportStage.Tun))
+            throw TunnelIssue("tun_failed")
+        }
+        interfaceName = name
         TunnelRuntime.record(detail = ReportDetail(ReportStage.Tun))
-        cm.registerNetworkCallback(
-            NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
-            networkCallback,
-        )
-        observing = true
-        restart(false)
+        return device
+    }
+
+    /** Applies a changed IP mode to a running VPN. */
+    private suspend fun reconfigure() {
+        if (active == null) return
+        stopEngine()
+        val previous = tun
+        tun = establishTun()
+        runCatching { previous?.close() }
+        restart(RestartReason.SettingsChanged)
     }
 
     private suspend fun libraryChanged() {
         val running = active ?: return
         val library = profiles.state.value ?: return
         if (library.profiles.none { it.id == running.id && it.connectionLink == running.connectionLink }) {
-            disconnect("profile_changed")
+            val replacement = library.active
+            if (replacement == null) {
+                disconnect("profile_changed")
+                return
+            }
+            // A refresh removed or changed the running profile: continue with the selected one.
+            active = replacement
+            restart(RestartReason.ProfileChanged)
             return
         }
         val selected = library.active ?: return
         if (selected.id == running.id) return
         active = selected
-        restart(reconnecting = true, reason = RestartReason.ProfileChanged)
+        restart(RestartReason.ProfileChanged)
     }
 
     private suspend fun networkChanged(change: Command.Capabilities) {
@@ -256,17 +293,20 @@ class TunnelService : VpnService() {
             previous !in networks -> RestartReason.NetworkLost
             else -> RestartReason.NetworkChanged
         }
-        restart(TunnelRuntime.state.value.checkedAt != null, reason, previousNetwork)
+        restart(reason, previousNetwork)
     }
 
-    private suspend fun restart(
-        reconnecting: Boolean,
-        reason: RestartReason? = null,
-        previousNetwork: ConnectionNetwork? = null,
-    ) {
-        val switching = reason == RestartReason.ProfileChanged
-        if (switching) status(Phase.Switching)
-        else if (reconnecting) status(Phase.Reconnecting)
+    /**
+     * Starts the engine again for the active profile. Until a check has passed
+     * every restart is part of the first connect; a profile other than the one
+     * that last worked is a switch; the same profile is a reconnect.
+     */
+    private suspend fun restart(reason: RestartReason? = null, previousNetwork: ConnectionNetwork? = null) {
+        val mode = when (verifiedProfile) {
+            null -> Mode.Connect
+            active?.id -> Mode.Reconnect
+            else -> Mode.Switch
+        }
         if (reason != null) {
             TunnelRuntime.record(detail = ReportDetail(ReportStage.Restart,
                 restartReason = reason, previousNetwork = previousNetwork))
@@ -276,27 +316,52 @@ class TunnelService : VpnService() {
         val fd = tun?.fd ?: return
         val network = selectedNetwork
         if (network == null) {
+            // Wait for a network: the connect budget starts once there is one.
             setUnderlyingNetworks(emptyArray())
-            status(Phase.Reconnecting, "network_missing")
+            status(mode.phase, "network_missing")
             return
         }
-        if (!setUnderlyingNetworks(arrayOf(network))) {
-            status(Phase.Error, "socket_protection")
-            return
-        }
+        status(mode.phase)
         worker = scope.launch {
+            val job = coroutineContext[Job]
+            var current = mode
             try {
-                runTunnel(profile, fd, network, reconnecting, switching)
+                if (!setUnderlyingNetworks(arrayOf(network))) {
+                    fail(mode, "socket_protection", job)
+                    if (mode == Mode.Reconnect) retryLater()
+                    return@launch
+                }
+                runTunnel(profile, fd, network, mode) { current = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 stopNative()
-                status(Phase.Error, "service_failed")
+                fail(current, "service_failed", job)
+                if (current == Mode.Reconnect) retryLater()
             }
         }
     }
 
-    private suspend fun runTunnel(profile: Profile, fd: Int, network: Network, reconnecting: Boolean, switching: Boolean) {
+    /** A VPN that already worked keeps its route and tries again later. */
+    private suspend fun retryLater() {
+        delay(ConnectionPolicy.CHECK_INTERVAL_MS)
+        commands.trySend(Command.Retry)
+    }
+
+    /**
+     * Ends a connect that did not work. A new connect or switch turns the VPN
+     * off so the regular internet works again; a VPN that was already working
+     * stays on and keeps trying quietly while the problem is shown.
+     */
+    private fun fail(mode: Mode, issue: String, from: Job?) {
+        if (mode == Mode.Reconnect && !ConnectionPolicy.permanent(issue)) {
+            status(Phase.Unverified, issue, checked = false)
+        } else {
+            commands.trySend(Command.Stop(issue, from))
+        }
+    }
+
+    private suspend fun runTunnel(profile: Profile, fd: Int, network: Network, mode: Mode, track: (Mode) -> Unit) {
         val blocked = AtomicBoolean(false)
         val protector = SocketProtector { socket ->
             val allowed = runCatching {
@@ -308,81 +373,148 @@ class TunnelService : VpnService() {
             if (!allowed) blocked.set(true)
             allowed
         }
-
-        var issue: String? = null
-        for ((attempt, pause) in RETRY_DELAYS.withIndex()) {
-            status(when {
-                switching -> Phase.Switching
-                attempt == 0 && !reconnecting -> Phase.Connecting
-                else -> Phase.Reconnecting
-            }, issue)
-            delay(pause)
-            val attemptNumber = attempt + 1
-            val dnsStarted = SystemClock.elapsedRealtime()
-            val endpoints = resolveEndpoint(network, profile.host)
-            val dnsDuration = SystemClock.elapsedRealtime() - dnsStarted
-            if (endpoints.isEmpty()) {
-                issue = "endpoint_dns"
-                TunnelRuntime.record(issue, ReportDetail(ReportStage.EndpointDns, attemptNumber, durationMs = dnsDuration))
+        var current = mode
+        var quiet = false
+        while (true) {
+            track(current)
+            if (!quiet) status(current.phase)
+            val result = attempts(profile, fd, network, protector, blocked, current, quiet)
+            val route = result.route
+            if (route != null) {
+                verifiedProfile = profile.id
+                monitor(route)
+                // Two checks in a row failed: reconnect once before showing a problem.
+                stopNative()
+                TunnelRuntime.record("probe_failed", ReportDetail(ReportStage.Restart, restartReason = RestartReason.CheckFailed))
+                current = Mode.Reconnect
+                quiet = false
                 continue
             }
-            val endpoint = endpoints[attempt % endpoints.size]
-            val family = if (':' in endpoint) ReportIp.IPv6 else ReportIp.IPv4
-            TunnelRuntime.record(detail = ReportDetail(ReportStage.EndpointDns, attemptNumber, family, durationMs = dnsDuration))
-            val engineRun = TunnelRuntime.nextEngineRun()
-            blocked.set(false)
-            val engineStarted = SystemClock.elapsedRealtime()
-            issue = withContext(Dispatchers.IO) {
-                synchronized(nativeLock) {
-                    if (destroyed) "service_failed" else Androidbridge.start(profile.link, endpoint, fd, protector)
-                }
-            }.ifEmpty { null }
-            TunnelRuntime.record(issue, ReportDetail(ReportStage.Engine, attemptNumber, family, engineRun = engineRun,
-                durationMs = SystemClock.elapsedRealtime() - engineStarted))
-            if (issue == null) {
-                val route = DiagnosticRoute(interfaceName, attemptNumber, engineRun, family)
-                TunnelRuntime.setDiagnosticRoute(route)
-                status(Phase.Verifying)
-                val verified = verify(route, 1)
-                issue = if (blocked.get()) "socket_protection" else "probe_failed"
-                if (verified || (!blocked.get() && attempt == RETRY_DELAYS.lastIndex)) {
-                    monitor(verified, route)
-                    return
-                }
-                status(Phase.Reconnecting, issue, checked = false)
+            if (current != Mode.Reconnect || ConnectionPolicy.permanent(result.issue)) {
+                fail(current, result.issue, currentCoroutineContext()[Job])
+                return
             }
-            stopNative()
-            if (issue in PERMANENT_ERRORS) break
+            status(Phase.Unverified, result.issue, checked = false)
+            quiet = true
+            delay(ConnectionPolicy.CHECK_INTERVAL_MS)
         }
-        status(Phase.Error, issue ?: "engine_start")
     }
 
-    private suspend fun monitor(initial: Boolean, route: DiagnosticRoute) {
-        var verified = initial
-        var check = 2
+    private class Outcome(val route: DiagnosticRoute?, val issue: String)
+
+    /** Tries the profile until a check passes or the connect budget is spent. */
+    private suspend fun attempts(
+        profile: Profile, fd: Int, network: Network, protector: SocketProtector, blocked: AtomicBoolean,
+        mode: Mode, quiet: Boolean,
+    ): Outcome {
+        val started = SystemClock.elapsedRealtime()
+        var issue = "connect_timeout"
+        var index = 0
         while (true) {
-            status(if (verified) Phase.Connected else Phase.Unverified,
-                if (verified) null else "probe_failed", checked = verified)
-            delay(TunnelRuntime.CHECK_INTERVAL)
-            verified = verify(route, check)
-            check = (check + 1).coerceAtMost(9999)
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val pause = ConnectionPolicy.pauseBefore(index, elapsed, issue) ?: return Outcome(null, issue)
+            delay(pause)
+            val number = ++index
+            val stage = StageTracker("endpoint_dns")
+            val left = ConnectionPolicy.remaining(SystemClock.elapsedRealtime() - started)
+            val outcome = withTimeoutOrNull(left) {
+                attempt(profile, fd, network, protector, blocked, number, mode, quiet, stage)
+            }
+            if (outcome?.route != null) return outcome
+            stopNative()
+            issue = outcome?.issue ?: if (stage.code == "probe") {
+                classifyProbe(blocked.get())
+            } else {
+                stage.code
+            }
+            if (outcome == null) {
+                TunnelRuntime.record(issue, ReportDetail(ReportStage.Engine, number,
+                    durationMs = SystemClock.elapsedRealtime() - started))
+                return Outcome(null, issue)
+            }
         }
     }
 
-    private suspend fun verify(route: DiagnosticRoute, check: Int): Boolean {
+    private class StageTracker(@Volatile var code: String)
+
+    private suspend fun attempt(
+        profile: Profile, fd: Int, network: Network, protector: SocketProtector, blocked: AtomicBoolean,
+        number: Int, mode: Mode, quiet: Boolean, stage: StageTracker,
+    ): Outcome {
+        stage.code = "endpoint_dns"
+        val dnsStarted = SystemClock.elapsedRealtime()
+        val endpoints = resolveEndpoint(network, profile.host)
+        val dnsDuration = SystemClock.elapsedRealtime() - dnsStarted
+        if (endpoints.isEmpty()) {
+            TunnelRuntime.record("endpoint_dns", ReportDetail(ReportStage.EndpointDns, number, durationMs = dnsDuration))
+            return Outcome(null, "endpoint_dns")
+        }
+        val endpoint = endpoints[(number - 1) % endpoints.size]
+        val family = if (':' in endpoint) ReportIp.IPv6 else ReportIp.IPv4
+        TunnelRuntime.record(detail = ReportDetail(ReportStage.EndpointDns, number, family, durationMs = dnsDuration))
+        stage.code = "engine_start"
+        val engineRun = TunnelRuntime.nextEngineRun()
+        blocked.set(false)
+        val engineStarted = SystemClock.elapsedRealtime()
+        val engineIssue = withContext(Dispatchers.IO) {
+            synchronized(nativeLock) {
+                if (destroyed) "service_failed" else Androidbridge.start(profile.link, endpoint, fd, protector)
+            }
+        }.ifEmpty { null }
+        TunnelRuntime.record(engineIssue, ReportDetail(ReportStage.Engine, number, family, engineRun = engineRun,
+            durationMs = SystemClock.elapsedRealtime() - engineStarted))
+        if (engineIssue != null) return Outcome(null, engineIssue)
+        stage.code = "probe"
+        val route = DiagnosticRoute(interfaceName, number, engineRun, family)
+        TunnelRuntime.setDiagnosticRoute(route)
+        if (!quiet && mode == Mode.Connect) status(Phase.Verifying)
+        return when (val failed = verify(route, 1)) {
+            null -> Outcome(route, "")
+            "probe" -> Outcome(null, classifyProbe(blocked.get()))
+            else -> Outcome(null, failed)
+        }
+    }
+
+    private suspend fun classifyProbe(blocked: Boolean) =
+        withContext(Dispatchers.Default) { probeFailure(Androidbridge.engineDiagnostics(), blocked) }
+
+    /** Checks the connection while it works; returns once two checks in a row have failed. */
+    private suspend fun monitor(route: DiagnosticRoute) {
+        var check = 2
+        status(Phase.Connected, null, checked = true)
+        while (true) {
+            delay(ConnectionPolicy.CHECK_INTERVAL_MS)
+            if (verify(route, check++.coerceAtMost(9999)) == null) {
+                status(Phase.Connected, null, checked = true)
+                continue
+            }
+            delay(ConnectionPolicy.RECHECK_DELAY_MS)
+            if (verify(route, check++.coerceAtMost(9999)) == null) {
+                status(Phase.Connected, null, checked = true)
+                continue
+            }
+            return
+        }
+    }
+
+    /**
+     * Checks HTTPS through the VPN. Returns null when it works, "probe" when the
+     * probes ran and failed, or the code of what stopped them from running.
+     */
+    private suspend fun verify(route: DiagnosticRoute, check: Int): String? {
         val detail = ReportDetail(ReportStage.Https, route.attempt, route.endpointFamily, check, engineRun = route.engineRun)
         if (Androidbridge.status() != "running") {
             TunnelRuntime.record("engine_start", detail)
-            return false
+            return "engine_start"
         }
         val network = vpnNetwork(cm, interfaceName)
         if (network == null) {
             TunnelRuntime.record("network_missing", detail)
-            return false
+            return "service_failed"
         }
         val probes = checkTunnel(network)
         TunnelRuntime.recordProbes(detail, probes)
-        return probes.any { it.outcome == ProbeOutcome.Passed }
+        return if (probes.any { it.outcome == ProbeOutcome.Passed }) null else "probe"
     }
 
     private suspend fun stopEngine() {
@@ -398,8 +530,9 @@ class TunnelService : VpnService() {
     }
 
     private suspend fun disconnect(issue: String?) {
-        if (active != null) status(Phase.Disconnecting)
+        if (active != null && issue == null) status(Phase.Disconnecting)
         stopEngine()
+        verifiedProfile = null
         releaseTun()
         TunnelRuntime.publish(TunnelRuntime.state.value.copy(
             phase = if (issue == null) Phase.Idle else Phase.Error, profileId = null, issue = issue, vpnInterface = "",
@@ -480,11 +613,10 @@ class TunnelService : VpnService() {
         private const val START = "start"
         private const val STOP = "stop"
         private const val RETRY = "retry"
+        private const val RECONFIGURE = "reconfigure"
         private const val PROFILE = "profile"
         private const val CHANNEL = "ovpn_tunnel"
         private const val NOTIFICATION_ID = 1
-        private val RETRY_DELAYS = listOf(0L, 1000L, 3000L, 10000L)
-        private val PERMANENT_ERRORS = setOf("invalid_profile", "engine_config", "tun_failed")
 
         internal fun start(context: Context, id: String) {
             context.startForegroundService(Intent(context, TunnelService::class.java).setAction(START).putExtra(PROFILE, id))
@@ -496,6 +628,12 @@ class TunnelService : VpnService() {
 
         internal fun retry(context: Context) {
             context.startService(Intent(context, TunnelService::class.java).setAction(RETRY))
+        }
+
+        /** Applies changed connection settings when the VPN is on. */
+        internal fun reconfigure(context: Context) {
+            if (TunnelRuntime.state.value.profileId == null) return
+            context.startService(Intent(context, TunnelService::class.java).setAction(RECONFIGURE))
         }
     }
 }

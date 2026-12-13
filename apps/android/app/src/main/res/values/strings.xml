@@ -62,14 +62,14 @@
     <string name="source_removed">This list was removed.</string>
     <string name="profile_changed">The active profile changed. Choose a profile to connect again.</string>
     <string name="permission_denied">Allow the VPN connection in the Android prompt.</string>
-    <string name="permission_revoked">VPN permission was removed in Android settings.</string>
+    <string name="permission_revoked">Another VPN app took over, or VPN permission was removed. Connect again.</string>
     <string name="foreground_failed">Android could not start the connection. Open O Tunnel and try again.</string>
     <string name="tun_failed">Android could not start the connection. Try again.</string>
-    <string name="endpoint_dns">Could not find the server. Check your internet or choose another profile.</string>
-    <string name="network_missing">Waiting for Wi-Fi or mobile data.</string>
-    <string name="socket_protection">Could not connect securely on this network.</string>
-    <string name="probe_failed">Could not confirm the connection. Try again or change profile.</string>
-    <string name="engine_failed">Could not open this connection. Choose another profile.</string>
+    <string name="endpoint_dns">Could not find the server. Try another profile.</string>
+    <string name="network_missing">Waiting for internet. Turn on Wi-Fi or mobile data.</string>
+    <string name="socket_protection">Phone settings blocked the VPN on this network.</string>
+    <string name="probe_failed">Connected to the server, but sites do not open through it. Try another profile.</string>
+    <string name="engine_failed">This profile could not start. Try another profile.</string>
     <string name="service_failed">Could not start the connection. Try again.</string>
     <string name="storage_failed">Could not open or save access on this phone.</string>
     <string name="storage_full">No room to save more profiles. Remove unused profiles first.</string>
@@ -87,7 +87,7 @@
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_body">Access is encrypted on this phone. QR codes are read on the device. O Tunnel checks the connection through www.gstatic.com. Problem reports are shared only when you choose to share them.</string>
-    <string name="unverified">VPN is on · HTTPS check failed</string>
+    <string name="unverified">VPN is on · Sites do not open</string>
     <string name="profile_help">Start with the first profile. If it will not connect, try another one.</string>
     <string name="where_code">Where do I get a code?</string>
     <string name="access_code_hint">VPN access code</string>
@@ -126,7 +126,7 @@
     <string name="ip_mode">Connection mode</string>
     <string name="ip_mode_compatibility">IPv4 compatibility</string>
     <string name="ip_mode_dual_stack">IPv4 and IPv6</string>
-    <string name="ip_mode_hint">Use IPv4 compatibility when your VPN server has no IPv6. IPv6-only sites will be unavailable. Disconnect and reconnect to apply.</string>
+    <string name="ip_mode_hint">Use IPv4 compatibility when your VPN server has no IPv6. IPv6-only sites will be unavailable. The VPN reconnects when you change this.</string>
     <string name="collect_title">Diagnostic report</string>
     <string name="collect_report">Collect diagnostic report</string>
     <string name="collect_intro">Checks the connection, then records for a minute while you open the sites that do not work. Nothing is sent until you share it.</string>
@@ -140,4 +140,7 @@
     <string name="share_diagnostic_report">Share diagnostic report</string>
     <string name="report_privacy">The report stays on this phone until you share it. It includes device and network details and the names of sites opened during recording. Access codes, keys and server addresses are removed.</string>
     <string name="report_share_text">O Tunnel diagnostic report. It includes device and network details and the names of sites opened during recording.</string>
+    <string name="server_unreachable">The server did not answer in 25 seconds. Try another profile.</string>
+    <string name="regular_internet">The VPN is off, so your regular internet works.</string>
+    <string name="try_profile">Try %1$s</string>
 </resources>
