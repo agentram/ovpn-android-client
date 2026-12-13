@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Build with OVPN Core 1.18.2 and Go 1.27.5. This picks up the fixes for
+  GO-2026-7051 (`golang.org/x/net`) and GO-2026-7052 (Go standard library).
+  Xray stays at the same version.
+
 ## 0.4.0
 
 - New look shared with OVPN Desk: blue-black base, one cobalt accent, green, amber and red only for state, one icon set. Dark is the default; Light and Same as phone stay in Settings, and a theme chosen earlier is kept.
