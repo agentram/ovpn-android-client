@@ -88,4 +88,31 @@ class ConnectionPolicyTest {
         assertEquals("a", nextProfile(list, "missing")?.id)
         assertNull(nextProfile(list.take(1), "a"))
     }
+
+    @Test
+    fun unencryptedProfilesAreOfferedLast() {
+        val plain = Profile("p", "Fallback", "h", "xhttp", "vless://p?encryption=none&type=xhttp")
+        val encrypted = Profile("e", "Encrypted", "h", "xhttp", "vless://e?encryption=mlkem768x25519plus&type=xhttp")
+        val primary = Profile("a", "Primary", "h", "reality", "vless://a")
+        assertEquals("e", nextProfile(listOf(primary, plain, encrypted), "a")?.id)
+        assertEquals("p", nextProfile(listOf(primary, plain), "a")?.id)
+        assertTrue(plain.unencrypted)
+        assertFalse(encrypted.unencrypted)
+    }
+
+    @Test
+    fun withdrawnAccessStopsOnlyItsOwnProfiles() {
+        val profile = Profile("p", "Primary", "example.test", "tls", "fixture-link")
+        val library = Library().import(ImportPreview(listOf(PreviewRow(profile.name, profile.host, profile.transport, null, profile)),
+            "https://subscriptions.example.test/sub/fixture"))
+        val source = library.subscriptions.single()
+        val running = library.selected
+        assertNull(withdrawnIssue(library, running))
+        val quota = library.noteAccess(source, SubscriptionDownload(null, null, null, 1, AccessStatus(state = ACCESS_QUOTA)))
+        assertEquals("access_quota", withdrawnIssue(quota, running))
+        assertNull(withdrawnIssue(quota, "manual-profile"))
+        val dated = library.noteAccess(source, SubscriptionDownload(null, null, null, 1, AccessStatus(expiresAt = 1)))
+        assertNull(withdrawnIssue(dated, running))
+        assertEquals(library.subscriptions.single().updatedAt, quota.subscriptions.single().updatedAt)
+    }
 }

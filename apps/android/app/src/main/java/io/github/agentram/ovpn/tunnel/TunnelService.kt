@@ -256,6 +256,8 @@ class TunnelService : VpnService() {
     private suspend fun libraryChanged() {
         val running = active ?: return
         val library = profiles.state.value ?: return
+        // A withdrawn access cannot work: turn the VPN off with the reason instead of holding the route.
+        withdrawnIssue(library, running.id)?.let { disconnect(it); return }
         if (library.profiles.none { it.id == running.id && it.connectionLink == running.connectionLink }) {
             val replacement = library.active
             if (replacement == null) {

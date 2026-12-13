@@ -7,8 +7,8 @@
     <string name="disconnect">Отключиться</string>
     <string name="disconnected">VPN выключен</string>
     <string name="connecting">Подключаемся…</string>
-    <string name="verifying">Проверяем соединение…</string>
-    <string name="connected">VPN включён · HTTPS подтверждён</string>
+    <string name="verifying">Проверяем интернет…</string>
+    <string name="connected">VPN включён</string>
     <string name="reconnecting">Восстанавливаем соединение…</string>
     <string name="switching">Меняем профиль…</string>
     <string name="connection_error">Не удалось подключиться</string>
@@ -87,7 +87,7 @@
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">Конфиденциальность</string>
     <string name="privacy_body">Данные доступа зашифрованы на телефоне. QR распознаются на устройстве. O Tunnel проверяет соединение через www.gstatic.com. Отчёт отправляется только по вашему выбору.</string>
-    <string name="unverified">VPN включён · Сайты не открываются</string>
+    <string name="unverified">Сайты не открываются</string>
     <string name="profile_help">Начните с первого профиля. Если он не подключается, попробуйте другой.</string>
     <string name="where_code">Где взять код?</string>
     <string name="access_code_hint">Код доступа к VPN</string>
@@ -99,7 +99,7 @@
     <string name="diagnostic_failed">Проверка не подтвердила HTTPS через VPN. Подробности можно отправить в отчёте.</string>
     <string name="diagnostic_changed">VPN изменился во время проверки. Повторите проверку после подключения.</string>
     <string name="help_title">Помощь</string>
-    <string name="check_ok">Последняя проверка HTTPS прошла.</string>
+    <string name="check_ok">Интернет через VPN работает.</string>
     <string name="check_failed">Последняя проверка HTTPS не прошла.</string>
     <string name="check_pending">Результата проверки интернета пока нет.</string>
     <string name="language_system">Как на телефоне</string>
@@ -143,4 +143,20 @@
     <string name="server_unreachable">Сервер не ответил за 25 секунд. Попробуйте другой профиль.</string>
     <string name="regular_internet">VPN выключен, обычный интернет работает.</string>
     <string name="try_profile">Попробовать %1$s</string>
+    <string name="something_wrong">Что-то не работает?</string>
+    <string name="this_phone">Этот телефон</string>
+    <string name="tap_to_connect">Нажмите кнопку, чтобы включить VPN.</string>
+    <string name="connecting_detail">Связываемся с сервером. Это займёт до 25 секунд.</string>
+    <string name="not_encrypted">Без шифрования</string>
+    <string name="access_until">Доступ до %1$s</string>
+    <string name="access_used">Использовано %1$s из %2$s</string>
+    <string name="access_expired">Срок доступа закончился. Попросите того, кто дал вам доступ, продлить его.</string>
+    <string name="access_ended_on">Доступ закончился %1$s. Попросите того, кто дал вам доступ, продлить его.</string>
+    <string name="access_quota_reached">Лимит трафика исчерпан. Обратитесь к тому, кто дал вам доступ.</string>
+    <string name="section_access">Доступ</string>
+    <string name="section_connection">Подключение</string>
+    <string name="scan_or_paste">Отсканируйте QR-код или вставьте полученный код.</string>
+    <string name="paste_code_or_link">Вставить код или ссылку</string>
+    <string name="theme_phone">Как на телефоне</string>
+    <string name="plain_switch">Этот профиль без шифрования: провайдер и сеть увидят, какие сайты вы открываете. Всё равно переключить?</string>
 </resources>

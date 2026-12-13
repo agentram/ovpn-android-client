@@ -7,8 +7,8 @@
     <string name="disconnect">Disconnect</string>
     <string name="disconnected">VPN is off</string>
     <string name="connecting">Connecting…</string>
-    <string name="verifying">Checking connection…</string>
-    <string name="connected">VPN is on · HTTPS verified</string>
+    <string name="verifying">Checking the internet…</string>
+    <string name="connected">VPN is on</string>
     <string name="reconnecting">Reconnecting…</string>
     <string name="switching">Changing profile…</string>
     <string name="connection_error">Could not connect</string>
@@ -87,7 +87,7 @@
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_body">Access is encrypted on this phone. QR codes are read on the device. O Tunnel checks the connection through www.gstatic.com. Problem reports are shared only when you choose to share them.</string>
-    <string name="unverified">VPN is on · Sites do not open</string>
+    <string name="unverified">Sites do not open</string>
     <string name="profile_help">Start with the first profile. If it will not connect, try another one.</string>
     <string name="where_code">Where do I get a code?</string>
     <string name="access_code_hint">VPN access code</string>
@@ -99,7 +99,7 @@
     <string name="diagnostic_failed">The check could not confirm HTTPS through the VPN. Share the report for details.</string>
     <string name="diagnostic_changed">The VPN changed during the check. Try again once connected.</string>
     <string name="help_title">Help</string>
-    <string name="check_ok">The last HTTPS check passed.</string>
+    <string name="check_ok">Internet works through the VPN.</string>
     <string name="check_failed">The last HTTPS check failed.</string>
     <string name="check_pending">No internet check result yet.</string>
     <string name="language_system">Same as phone</string>
@@ -143,4 +143,20 @@
     <string name="server_unreachable">The server did not answer in 25 seconds. Try another profile.</string>
     <string name="regular_internet">The VPN is off, so your regular internet works.</string>
     <string name="try_profile">Try %1$s</string>
+    <string name="something_wrong">Something not working?</string>
+    <string name="this_phone">This phone</string>
+    <string name="tap_to_connect">Tap the button to turn on the VPN.</string>
+    <string name="connecting_detail">Reaching the server. This takes up to 25 seconds.</string>
+    <string name="not_encrypted">Not encrypted</string>
+    <string name="access_until">Access until %1$s</string>
+    <string name="access_used">%1$s of %2$s used</string>
+    <string name="access_expired">Your access has ended. Ask the person who gave you access to extend it.</string>
+    <string name="access_ended_on">Your access ended on %1$s. Ask the person who gave you access to extend it.</string>
+    <string name="access_quota_reached">Traffic limit reached. Ask the person who gave you access.</string>
+    <string name="section_access">Access</string>
+    <string name="section_connection">Connection</string>
+    <string name="scan_or_paste">Scan the QR code or paste the code you received.</string>
+    <string name="paste_code_or_link">Paste code or link</string>
+    <string name="theme_phone">Same as phone</string>
+    <string name="plain_switch">This profile is not encrypted: your provider and network can see which sites you open. Switch anyway?</string>
 </resources>

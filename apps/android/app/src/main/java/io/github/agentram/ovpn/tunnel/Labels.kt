@@ -27,6 +27,8 @@ internal fun issueLabel(code: String) = when (code) {
     "xhttp_unencrypted" -> R.string.xhttp_unencrypted
     "no_compatible" -> R.string.no_compatible
     "subscription_disabled" -> R.string.subscription_disabled
+    "access_expired" -> R.string.access_expired
+    "access_quota" -> R.string.access_quota_reached
     "subscription_unavailable" -> R.string.subscription_unavailable
     "subscription_tls" -> R.string.subscription_tls
     "subscription_redirect" -> R.string.subscription_redirect

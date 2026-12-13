@@ -7,8 +7,8 @@
     <string name="disconnect">断开连接</string>
     <string name="disconnected">VPN 已关闭</string>
     <string name="connecting">正在连接…</string>
-    <string name="verifying">正在检查连接…</string>
-    <string name="connected">VPN 已开启 · HTTPS 验证通过</string>
+    <string name="verifying">正在检查网络…</string>
+    <string name="connected">VPN 已开启</string>
     <string name="reconnecting">正在重新连接…</string>
     <string name="switching">正在切换线路…</string>
     <string name="connection_error">无法连接</string>
@@ -87,7 +87,7 @@
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">隐私</string>
     <string name="privacy_body">连接信息加密保存在手机上。二维码在本机识别。O Tunnel 通过 www.gstatic.com 检查连接。只有您选择分享时才会发送问题报告。</string>
-    <string name="unverified">VPN 已开启 · 网站无法打开</string>
+    <string name="unverified">网站无法打开</string>
     <string name="profile_help">先选择第一个连接方案。如果无法连接，请尝试另一个。</string>
     <string name="where_code">在哪里获取访问码？</string>
     <string name="access_code_hint">VPN 访问码</string>
@@ -99,7 +99,7 @@
     <string name="diagnostic_failed">检查未能确认 HTTPS 流量通过 VPN。请分享报告以查看详情。</string>
     <string name="diagnostic_changed">检查期间 VPN 连接发生变化。请连接后重试。</string>
     <string name="help_title">帮助</string>
-    <string name="check_ok">上次 HTTPS 检查通过。</string>
+    <string name="check_ok">已通过 VPN 正常上网。</string>
     <string name="check_failed">上次 HTTPS 检查失败。</string>
     <string name="check_pending">暂无网络检查结果。</string>
     <string name="language_system">跟随手机</string>
@@ -143,4 +143,20 @@
     <string name="server_unreachable">服务器在 25 秒内没有响应，请尝试其他线路。</string>
     <string name="regular_internet">VPN 已关闭，普通网络可正常使用。</string>
     <string name="try_profile">尝试 %1$s</string>
+    <string name="something_wrong">遇到问题？</string>
+    <string name="this_phone">本机</string>
+    <string name="tap_to_connect">点击按钮开启 VPN。</string>
+    <string name="connecting_detail">正在连接服务器，最多需要 25 秒。</string>
+    <string name="not_encrypted">未加密</string>
+    <string name="access_until">有效期至 %1$s</string>
+    <string name="access_used">已用 %1$s / %2$s</string>
+    <string name="access_expired">您的访问已到期。请联系提供访问的人续期。</string>
+    <string name="access_ended_on">您的访问已于 %1$s 到期。请联系提供访问的人续期。</string>
+    <string name="access_quota_reached">流量已用完。请联系提供访问的人。</string>
+    <string name="section_access">访问</string>
+    <string name="section_connection">连接</string>
+    <string name="scan_or_paste">扫描二维码或粘贴收到的代码。</string>
+    <string name="paste_code_or_link">粘贴代码或链接</string>
+    <string name="theme_phone">跟随手机</string>
+    <string name="plain_switch">此线路未加密：运营商和网络可以看到您访问的网站。仍要切换吗？</string>
 </resources>

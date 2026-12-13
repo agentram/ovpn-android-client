@@ -72,6 +72,10 @@ internal class SubscriptionRefresh(private val context: Context) {
         try {
             val url = subscriptionUrl(source.url) ?: throw TunnelIssue("invalid_url")
             val download = client().download(url)
+            if (download.text == null && (download.access?.state == ACCESS_EXPIRED || download.access?.state == ACCESS_QUOTA)) {
+                store.update { it.noteAccess(source, download) }
+                return
+            }
             val preview = download.text?.let { decodePreview(Androidbridge.inspect(it), source.url) }
             if (preview != null && preview.compatible.isEmpty()) {
                 store.update { it.noteRejected(source, preview.rejected) }

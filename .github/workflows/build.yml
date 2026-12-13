@@ -50,6 +50,7 @@ jobs:
     name: Android packages
     outputs:
       version: ${{ steps.version.outputs.value }}
+      apk-key: ${{ steps.version.outputs.apk-key }}
     # This image includes the Android SDK command-line tools.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -115,24 +116,36 @@ jobs:
           fi
           python3 "$GITHUB_WORKSPACE/scripts/check_mobile_artifact.py" "${artifacts[@]}"
           echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "apk-key=debug-apk-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      # The emulator job takes the APK from here, so it does not depend on artifact storage.
+      - name: Hand the APK to the emulator job
+        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && inputs.scope != 'package'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          key: ${{ steps.version.outputs.apk-key }}
       - name: Upload development APK
         id: apk
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-apk-${{ steps.version.outputs.value }}
           path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           compression-level: 0
+          retention-days: 3
       - name: Upload unsigned bundle
         id: aab
         if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && inputs.scope != 'emulator'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-aab-${{ steps.version.outputs.value }}
           path: .build/core/apps/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           compression-level: 0
+          retention-days: 3
 
       - name: Download instructions
         if: steps.apk.outcome == 'success'
@@ -173,11 +186,12 @@ jobs:
             MOBILE_TOOL_VERSION
       - name: Prepare the pinned OVPN source
         run: python3 scripts/prepare_core.py
-      - name: Download the tested APK
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - name: Restore the tested APK
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          name: ovpn-tunnel-android-apk-${{ needs.build.outputs.version }}
-          path: ${{ runner.temp }}/android-package
+          path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          key: ${{ needs.build.outputs.apk-key }}
+          fail-on-cache-miss: true
       - name: Install Android SDK and rootable system image
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -188,8 +202,9 @@ jobs:
         working-directory: .build/core
         env:
           OVPN_E2E_ANDROID_SERIAL: emulator-5554
-          OVPN_E2E_ANDROID_APK: ${{ runner.temp }}/android-package/app-debug.apk
+          OVPN_E2E_ANDROID_APK: ${{ github.workspace }}/.build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
           OVPN_E2E_REPORTS: ${{ runner.temp }}/e2e-reports
+          OVPN_E2E_SCREENSHOTS: ${{ runner.temp }}/e2e-screenshots
           ANDROID_AVD_HOME: ${{ runner.temp }}/ovpn-avd
         run: |
           set -euo pipefail
@@ -237,9 +252,19 @@ jobs:
           python3 -B tests/e2e/run.py android
       - name: Upload the sample diagnostic report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ovpn-tunnel-android-diagnostic-report-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/e2e-reports
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload journey screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ovpn-tunnel-android-screenshots-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/e2e-screenshots
           if-no-files-found: ignore
           retention-days: 7

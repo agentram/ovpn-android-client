@@ -83,7 +83,10 @@ internal class SubscriptionClient(transport: OkHttpClient = OkHttpClient()) {
         }
         val id = response.header("OVPN-Subscription-ID")?.takeIf { it.matches(Regex("[a-f0-9]{32}")) }
         val revision = response.header("OVPN-Subscription-Revision")?.takeIf { it.matches(Regex("[a-f0-9]{16}")) }
-        SubscriptionDownload(text, id, revision, System.currentTimeMillis())
+        // An empty list may say why it is empty; the state itself stays "empty" for released clients.
+        val reason = response.header("OVPN-Subscription-Reason").takeIf { text == null }
+        val access = accessStatus(response.header("Subscription-Userinfo"), reason)
+        SubscriptionDownload(text, id, revision, System.currentTimeMillis(), access)
     }
 
     suspend fun activate(invite: InviteCode, session: String) {
@@ -125,8 +128,52 @@ internal class SubscriptionClient(transport: OkHttpClient = OkHttpClient()) {
     }
 }
 
-internal data class SubscriptionDownload(val text: String?, val supportId: String?, val revision: String?, val updatedAt: Long)
+internal data class SubscriptionDownload(
+    val text: String?, val supportId: String?, val revision: String?, val updatedAt: Long,
+    val access: AccessStatus? = null,
+)
 
+internal const val ACCESS_EXPIRED = "expired"
+internal const val ACCESS_QUOTA = "quota"
+
+/**
+ * What the provider reports about this access: when it ends and how much
+ * traffic is used of the limit. [state] is set when the provider withdrew the
+ * profiles because the access ended or the limit was reached.
+ */
+internal data class AccessStatus(
+    val state: String? = null,
+    val expiresAt: Long? = null,
+    val usedBytes: Long? = null,
+    val totalBytes: Long? = null,
+) {
+    fun ended(now: Long) = state == ACCESS_EXPIRED || (expiresAt != null && expiresAt <= now)
+    val quotaReached get() = state == ACCESS_QUOTA || (totalBytes != null && usedBytes != null && usedBytes >= totalBytes)
+    fun endsSoon(now: Long) = expiresAt != null && expiresAt > now && expiresAt - now <= 7 * DAY_MS
+    val nearQuota get() = totalBytes != null && usedBytes != null && usedBytes >= totalBytes - totalBytes / 5
+    val empty get() = state == null && expiresAt == null && usedBytes == null && totalBytes == null
+
+    companion object { const val DAY_MS = 86_400_000L }
+}
+
+/**
+ * Reads `Subscription-Userinfo: upload=…; download=…; total=…; expire=…`.
+ * Zero or missing total and expire mean no limit; unknown parts are ignored.
+ */
+internal fun accessStatus(userinfo: String?, reason: String?): AccessStatus? {
+    val known = reason?.takeIf { it == ACCESS_EXPIRED || it == ACCESS_QUOTA }
+    // A cut header could turn a date into a wrong one: ignore an oversized header instead.
+    val parts = userinfo.orEmpty().takeIf { it.length <= 512 }.orEmpty().split(';').mapNotNull { part ->
+        val (key, value) = part.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+        val number = value.trim().toLongOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
+        key.trim().lowercase() to number
+    }.toMap()
+    val used = listOfNotNull(parts["upload"], parts["download"]).takeIf { it.isNotEmpty() }
+        ?.fold(0L) { sum, value -> if (Long.MAX_VALUE - sum < value) Long.MAX_VALUE else sum + value }
+    val total = parts["total"]?.takeIf { it > 0 }
+    val expire = parts["expire"]?.takeIf { it in 1..253_402_300_799L }?.let { it * 1000 }
+    return AccessStatus(known, expire, used.takeIf { total != null }, total).takeUnless { it.empty }
+}
 private fun readSubscription(response: Response): String {
     when (response.code) {
         200 -> Unit

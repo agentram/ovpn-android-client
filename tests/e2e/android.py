@@ -97,12 +97,56 @@ class Emulator:
     def tap(self, label, timeout=30):
         self.tap_node(self.find(label, timeout))
 
+    def swipe(self, down):
+        """Scroll the page by part of a screen; sizes differ between emulators."""
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", self.shell("wm", "size"))[-1])
+        start, end = (0.75, 0.35) if down else (0.35, 0.75)
+        self.shell("input", "swipe", width // 2, int(height * start), width // 2, int(height * end), 400)
+
+    def reveal(self, label, timeout=60):
+        """Scroll down, then back up, until a control is on screen, as a user would."""
+        end = time.monotonic() + timeout
+        down, previous = True, None
+        while True:
+            nodes = [node.attrib for node in self.screen()]
+            for attrs in nodes:
+                box = [int(n) for n in re.findall(r"\d+", attrs.get("bounds", ""))]
+                if (len(box) == 4 and box[2] > box[0] and box[3] > box[1] and
+                        (label in attrs.get("text", "").splitlines() or
+                         label in (attrs.get("content-desc"), attrs.get("resource-id")))):
+                    return attrs
+            check(time.monotonic() < end, f"Timed out: scrolling to {label!r}")
+            layout = [(attrs.get("text"), attrs.get("bounds")) for attrs in nodes]
+            if nodes and layout == previous:
+                down = not down
+            previous = layout
+            self.swipe(down)
+
+    def top(self):
+        """Return to the top of the page, where the status and the VPN action are."""
+        previous = None
+        for _ in range(8):
+            layout = [(node.get("text"), node.get("bounds")) for node in self.screen()]
+            if layout and layout == previous:
+                return
+            previous = layout
+            self.swipe(down=False)
+
+    def describe(self):
+        """Labels on screen, to explain a failed journey without a screenshot."""
+        labels = [node.get("text") or node.get("content-desc") or "" for node in self.screen()]
+        return ["<private>" if PRIVATE.search(label) else label for label in labels if label]
+
+    def tap_scrolled(self, label):
+        self.tap_node(self.reveal(label))
+
     def tap_node(self, node):
         box = [int(n) for n in re.findall(r"\d+", node["bounds"])]
         check(len(box) == 4 and box[2] > box[0] and box[3] > box[1], "Android control has no visible bounds")
         self.shell("input", "tap", (box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
 
     def button_bounds(self, label):
+        self.top()
         node = self.find(label)
         if node.get("clickable") == "true":
             return node["bounds"]
@@ -144,13 +188,18 @@ class Emulator:
                     return network.group(1)
         return None
 
-    def select(self, profile):
-        self.tap("Change profile")
-        self.tap(profile)
-        if self.vpn():
-            self.find("O Tunnel will switch to this profile while the VPN stays on.")
-            self.capture("profile-switch")
+    def select(self, profile, plain=False):
+        """Profiles are chips on Home: one tap selects, and switches a running VPN."""
+        self.tap_scrolled("chip:" + profile)
+        if plain and self.vpn():
+            # A running VPN asks before it switches to an unencrypted profile.
+            self.find("This profile is not encrypted: your provider and network can see which sites you open. Switch anyway?")
             self.tap("Change profile")
+        # Compose reports a selected radio button as checked.
+        until(lambda: self.reveal("chip:" + profile).get("checked") == "true", f"Chip {profile} is selected")
+        if self.vpn():
+            self.capture("profile-switch")
+        self.top()
 
     def install_egress_probe(self, directory):
         abi = self.shell("getprop", "ro.product.cpu.abi").strip()
@@ -229,20 +278,23 @@ def android(lab):
                 lab.cli("subscription", "revoke", "--bundle-dir", directory / "bundles", "--id", bundle_id)
                 emulator.tap("Settings")
                 emulator.tap("Manage access")
-                emulator.tap("Update list")
-                emulator.find("The list is unavailable. Your saved profiles are still here.")
+                emulator.tap_scrolled("Update list")
+                emulator.reveal("The list is unavailable. Your saved profiles are still here.")
                 # Reload persisted access and verify it where the user connects,
                 # independently of scrolling on the access management screen.
                 emulator.shell("am", "force-stop", PACKAGE)
                 emulator.launch()
                 emulator.find("Primary")
-                emulator.tap("Change profile")
-                emulator.find("Backup")
+                emulator.tap_scrolled("Change profile")
+                emulator.reveal("Backup")
                 print("PASS revoked subscription keeps the last usable profile snapshot", flush=True)
                 help_text = subprocess.run((lab.worker, "subscription", "list", "--help"),
                                            capture_output=True, text=True).stdout
                 if "Show managed subscriptions" in help_text:
                     managed_subscription(lab, emulator, directory, origin, saved_fixture)
+        except Exception:
+            print(f"Screen at failure: {emulator.describe()}", flush=True)
+            raise
         finally:
             emulator.shell("am", "force-stop", PACKAGE)
             emulator.run("reverse", "--remove", f"tcp:{listen_port}")
@@ -255,10 +307,11 @@ def vpn_has_ipv6(emulator):
 def ip_mode(emulator, label, ipv6):
     """Changing the IP mode while connected reconnects with the new routes."""
     emulator.tap("Settings")
-    emulator.tap(label)
+    emulator.tap_scrolled(label)
+    emulator.capture("settings")
     emulator.tap("Back")
     until(lambda: vpn_has_ipv6(emulator) == ipv6, f"VPN interface applies {label} without a manual reconnect")
-    emulator.find("VPN is on · HTTPS verified", 40)
+    emulator.find("VPN is on", 40)
     check(emulator.vpn() is not None, f"Changing to {label} turned the VPN off")
     print(f"PASS {label} applies while connected", flush=True)
 
@@ -289,7 +342,7 @@ def tunnels(emulator, directory):
     check(baseline == "127.0.0.1", "The test website did not see the direct IPv4 path")
     emulator.tap("Connect")
     emulator.tap("android:id/button1")
-    emulator.find("VPN is on · HTTPS verified", 60)
+    emulator.find("VPN is on", 60)
     action_bounds = emulator.button_bounds("Disconnect")
     first = until(emulator.vpn, "the real Android VPN network")
     check(hits.stat().st_size > 0, "Connected without reaching the private HTTPS responder through TUN")
@@ -305,16 +358,15 @@ def tunnels(emulator, directory):
     before = hits.stat().st_size
     emulator.select("Backup")
     emulator.find("Backup")
-    emulator.find("VPN is on · HTTPS verified", 60)
+    emulator.find("VPN is on", 60)
     check(hits.stat().st_size > before, "TLS profile did not reach the private HTTPS responder")
     check(emulator.vpn() == first, "Switching REALITY to TLS replaced the Android VPN network")
     check(emulator.egress(via_tunnel) == "::1", "External HTTPS client did not use TLS egress")
 
     for profile in ("Fallback", "Encrypted fallback"):
         before = hits.stat().st_size
-        emulator.select(profile)
-        emulator.find(profile)
-        emulator.find("VPN is on · HTTPS verified", 60)
+        emulator.select(profile, plain=profile == "Fallback")
+        emulator.find("VPN is on", 60)
         check(hits.stat().st_size > before, f"{profile} did not reach the private HTTPS responder")
         check(emulator.vpn() == first, f"Switching to {profile} replaced the Android VPN network")
         check(emulator.egress(via_tunnel) == "::1", f"External HTTPS client did not use {profile} egress")
@@ -329,9 +381,9 @@ def tunnels(emulator, directory):
     until(lambda: emulator.vpn() is None, "A failed profile switch turns the VPN off")
     check(emulator.egress(direct) == baseline, "The regular internet did not return after a failed profile")
     check(emulator.button_bounds("Connect") == action_bounds, "The VPN action moved after the connect failed")
-    emulator.find("Try Fallback")
+    emulator.reveal("Try Encrypted fallback")
     emulator.capture("connection-error")
-    emulator.tap("Help")
+    emulator.tap_scrolled("Something not working?")
     emulator.tap("Share report")
     folder = "cache/connection-reports"
     # A closed share sheet can still be listed by dumpsys, so wait for the file itself.
@@ -348,8 +400,9 @@ def tunnels(emulator, directory):
           "Report leaked credentials or profile addresses")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.tap("Close")
-    emulator.tap("Try Fallback")
-    emulator.find("VPN is on · HTTPS verified", 40)
+    emulator.tap_scrolled("Try Encrypted fallback")
+    emulator.top()
+    emulator.find("VPN is on", 40)
     check(emulator.vpn() is not None, "Try another profile did not connect")
     emulator.tap("Disconnect")
     emulator.find("VPN is off")
@@ -369,7 +422,7 @@ def report_files(emulator, folder):
 
 def diagnostic_report(emulator):
     """Collect the one-button report while a page is opened, as a user would."""
-    emulator.tap("Help")
+    emulator.tap_scrolled("Something not working?")
     emulator.tap("Collect diagnostic report")
     emulator.find("Finish now", 60)
     emulator.shell("am", "start", "-a", "android.intent.action.VIEW",
@@ -428,12 +481,12 @@ def replay_and_qr(emulator, code, qr):
     emulator.shell("rm", photo)
     emulator.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + photo)
     emulator.tap("Settings")
-    emulator.tap("Русский")
-    emulator.find("Язык")
-    emulator.tap("简体中文")
-    emulator.find("语言")
-    emulator.tap("English")
-    emulator.find("Language")
+    emulator.tap_scrolled("Русский")
+    emulator.reveal("Язык")
+    emulator.tap_scrolled("简体中文")
+    emulator.reveal("语言")
+    emulator.tap_scrolled("English")
+    emulator.reveal("Language")
     emulator.tap("Back")
     emulator.find("Primary")
     check(not any(node.get("text") == "Code recognized" for node in emulator.screen()),
@@ -479,23 +532,22 @@ def managed_subscription(lab, emulator, directory, origin, bundle):
 
     emulator.tap("Settings")
     emulator.tap("Manage access")
-    emulator.tap("Update list")
-    emulator.find("List updated")
+    emulator.tap_scrolled("Update list")
+    emulator.reveal("List updated")
     # The fourth card can be below the fold in Manage access. Verify where a
     # customer actually chooses a connection, with no import controls above it.
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
-    emulator.tap("Change profile")
-    emulator.find("New server")
-    emulator.tap("New server")
-    emulator.find("New server")
+    emulator.tap_scrolled("Change profile")
+    emulator.tap_scrolled("New server")
+    emulator.reveal("New server")
     bundle["disabled"] = True
     bundle["entries"] = []
     publish()
     emulator.tap("Settings")
     emulator.tap("Manage access")
-    emulator.tap("Update list")
-    emulator.find("This subscription was disabled. Ask your VPN provider for access.")
+    emulator.tap_scrolled("Update list")
+    emulator.reveal("This subscription was disabled. Ask your VPN provider for access.")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.shell("input", "keyevent", "KEYCODE_BACK")
     emulator.find("Add subscription")

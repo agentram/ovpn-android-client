@@ -63,9 +63,25 @@ internal val FailureReason.suggestsAnotherProfile: Boolean
     get() = this == FailureReason.ServerNotFound || this == FailureReason.ServerNotAnswering ||
         this == FailureReason.SitesDoNotOpen || this == FailureReason.ProfileUnusable
 
-/** The next profile to offer after [failed], in list order, or null if there is no other. */
+/**
+ * The next profile to offer after [failed], in list order, or null if there is no other.
+ * Encrypted profiles come first; an unencrypted one is offered only when nothing else is left.
+ */
 internal fun nextProfile(profiles: List<Profile>, failed: String?): Profile? {
     if (profiles.size < 2) return null
     val index = profiles.indexOfFirst { it.id == failed }
-    return profiles[(index + 1).mod(profiles.size)].takeIf { it.id != failed }
+    val order = (1..profiles.size).map { profiles[(index + it).mod(profiles.size)] }.filter { it.id != failed }
+    return order.firstOrNull { !it.unencrypted } ?: order.firstOrNull()
+}
+
+internal val Profile.unencrypted get() = reportTransport(transport, link) == ReportTransport.XhttpPlain
+
+/** Why a running profile must stop: its provider withdrew it because access ended or traffic ran out. */
+internal fun withdrawnIssue(library: Library, profileId: String?): String? {
+    val access = library.subscriptions.firstOrNull { source -> source.profiles.any { it.id == profileId } }?.access
+    return when (access?.state) {
+        ACCESS_EXPIRED -> "access_expired"
+        ACCESS_QUOTA -> "access_quota"
+        else -> null
+    }
 }

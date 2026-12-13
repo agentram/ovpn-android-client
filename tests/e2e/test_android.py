@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+import xml.etree.ElementTree as ET
 
 import android
 
@@ -51,6 +52,52 @@ class RootTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "must support adb root: error: closed"):
             self.emulator.root(attempts=3)
         self.assertEqual(self.calls(), ["root"] * 3)
+
+
+class FakePage:
+    """A page of labelled 48 px rows behind a small viewport."""
+    def __init__(self, rows, width=320, height=640):
+        self.rows, self.width, self.height, self.offset = rows, width, height, 0
+
+    def screen(self):
+        nodes = []
+        for index, label in enumerate(self.rows):
+            top = index * 48 - self.offset
+            if -48 < top < self.height:
+                bounds = f"[0,{max(top, 0)}][{self.width},{min(top + 48, self.height)}]"
+                nodes.append(ET.Element("node", text=label, bounds=bounds))
+        return nodes
+
+    def shell(self, *args, **_):
+        if args[:2] == ("wm", "size"):
+            return f"Physical size: {self.width}x{self.height}\n"
+        x1, y1, x2, y2 = args[2:6]
+        if args[:2] != ("input", "swipe") or not all(0 <= x < self.width for x in (x1, x2)) \
+                or not all(0 <= y < self.height for y in (y1, y2)):
+            raise AssertionError(f"Touch outside the screen: {args}")
+        limit = max(0, len(self.rows) * 48 - self.height)
+        self.offset = min(limit, max(0, self.offset + y1 - y2))
+        return ""
+
+
+class ScrollTests(unittest.TestCase):
+    def emulator(self, page):
+        emulator = android.Emulator.__new__(android.Emulator)
+        emulator.screen, emulator.shell = page.screen, page.shell
+        return emulator
+
+    def test_reveals_rows_below_and_above_on_small_and_large_screens(self):
+        for size in ((320, 640), (1080, 2400)):
+            page = FakePage([f"row {i}" for i in range(90)], *size)
+            emulator = self.emulator(page)
+            for label in ("row 89", "row 0", "row 45"):
+                self.assertEqual(emulator.reveal(label)["text"], label)
+            emulator.top()
+            self.assertEqual(page.offset, 0)
+
+    def test_reports_a_missing_row(self):
+        with self.assertRaisesRegex(AssertionError, "scrolling to 'absent'"):
+            self.emulator(FakePage(["row 0"])).reveal("absent", timeout=0.05)
 
 
 if __name__ == "__main__":

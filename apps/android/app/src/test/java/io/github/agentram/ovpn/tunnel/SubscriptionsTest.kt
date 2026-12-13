@@ -50,6 +50,27 @@ class SubscriptionsTest {
         assertNull(runBlocking { client.download(url) }.text)
     }
 
+    @Test fun readsWhyAManagedListIsEmptyAndWhatIsLeft() = https { server, url, client ->
+        fun empty(reason: String?) = MockResponse().setResponseCode(204).setHeader("OVPN-Subscription-State", "empty")
+            .apply { reason?.let { setHeader("OVPN-Subscription-Reason", it) } }
+        for (reason in listOf(ACCESS_EXPIRED, ACCESS_QUOTA)) {
+            server.enqueue(empty(reason))
+            val download = runBlocking { client.download(url) }
+            assertNull(download.text)
+            assertEquals(reason, download.access?.state)
+        }
+        // Without a known reason the list is simply empty, as from an older server.
+        for (reason in listOf(null, "other")) {
+            server.enqueue(empty(reason))
+            assertNull(runBlocking { client.download(url) }.access)
+        }
+        server.enqueue(MockResponse().setBody("fixture").setHeader("OVPN-Subscription-Reason", "expired")
+            .setHeader("Subscription-Userinfo", "upload=0; download=40; total=100; expire=1800604800"))
+        val active = runBlocking { client.download(url) }
+        assertEquals("fixture", active.text)
+        assertEquals(AccessStatus(null, 1_800_604_800_000L, 40, 100), active.access)
+    }
+
     @Test fun rejectsOversizedStreamingResponseWithoutAContentLength() = https { server, url, client ->
         val content = "a".repeat(1024 * 1024 + 4096)
         server.enqueue(MockResponse().setChunkedBody(content, 64 * 1024))

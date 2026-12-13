@@ -5,6 +5,17 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -82,6 +93,7 @@ private enum class Page(val label: Int) {
     Home(R.string.app_name), Profiles(R.string.choose_profile), Settings(R.string.settings), Access(R.string.manage_access),
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun TunnelScreen(
     model: TunnelViewModel,
@@ -112,7 +124,7 @@ internal fun TunnelScreen(
     LaunchedEffect(tunnel.checkedAt) {
         now = SystemClock.elapsedRealtime()
         tunnel.checkedAt?.let {
-            delay((it + TunnelRuntime.CHECK_INTERVAL - now).coerceAtLeast(0))
+            delay((it + ConnectionPolicy.CHECK_STALE_MS - now).coerceAtLeast(0))
             now = SystemClock.elapsedRealtime()
         }
     }
@@ -128,7 +140,6 @@ internal fun TunnelScreen(
     var paste by remember { mutableStateOf(false) }
     var submittingCode by remember { mutableStateOf(false) }
     var codeHelp by remember { mutableStateOf(false) }
-    var targetProfile by remember { mutableStateOf<Profile?>(null) }
     var requestedProfile by remember { mutableStateOf<String?>(null) }
     var permissionExplanation by remember { mutableStateOf<String?>(null) }
     var explainedPermission by rememberSaveable { mutableStateOf(false) }
@@ -154,6 +165,7 @@ internal fun TunnelScreen(
             requestedProfile = null
         }
     }
+    var plainSwitch by remember { mutableStateOf<Profile?>(null) }
     var removal by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     var qr by remember { mutableStateOf(false) }
@@ -179,28 +191,40 @@ internal fun TunnelScreen(
     }
     BackHandler(page != Page.Home) { page = if (page == Page.Access) Page.Settings else Page.Home }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { insets ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        topBar = {
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+                Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (page != Page.Home) {
+                        val back = stringResource(R.string.back)
+                        IconButton(onClick = { page = if (page == Page.Access) Page.Settings else Page.Home },
+                            modifier = Modifier.semantics { contentDescription = back }) {
+                            Icon(painterResource(R.drawable.ic_back), null)
+                        }
+                    }
+                    Text(stringResource(page.label), Modifier.weight(1f),
+                        style = if (page == Page.Home) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold)
+                    if (page == Page.Home) {
+                        val settings = stringResource(R.string.settings)
+                        IconButton(onClick = { page = Page.Settings }, modifier = Modifier.semantics { contentDescription = settings }) {
+                            Icon(painterResource(R.drawable.ic_tune), null)
+                        }
+                    }
+                }
+            }
+        },
+    ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = scroll,
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 20.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
             ) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(page.label), Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = {
-                            page = when (page) {
-                                Page.Home -> Page.Settings
-                                Page.Access -> Page.Settings
-                                else -> Page.Home
-                            }
-                        }) { Text(stringResource(if (page == Page.Home) R.string.settings else R.string.back)) }
-                    }
-                }
                 if (work.working) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 work.issue?.takeUnless { paste }?.let { issue -> item {
                     Signal(stringResource(issueLabel(issue)), "!", LocalSignals.current.failure)
@@ -216,6 +240,12 @@ internal fun TunnelScreen(
                             connect = { id -> if (explainedPermission) connect(id) else permissionExplanation = id },
                             disconnect = { stopping = true; disconnect() }, retry = retry,
                             tryProfile = { id ->
+                                val target = data.profiles.firstOrNull { it.id == id }
+                                if (tunnel.profileId != null && target?.plain == true) {
+                                    // Switching a running VPN to an unencrypted profile is never one stray tap.
+                                    plainSwitch = target
+                                    return@Home
+                                }
                                 model.select(id)
                                 // While the VPN is on, selecting switches it; otherwise connect the new profile.
                                 if (tunnel.profileId == null) {
@@ -224,16 +254,15 @@ internal fun TunnelScreen(
                             },
                             enterCode = { model.dismiss(); paste = true }, scan = { qr = true }, resume = model::retrySetup,
                             showProfiles = { page = Page.Profiles },
-                            whereCode = { codeHelp = true })
-                        TextButton(onClick = ::showHelp) { Text(stringResource(R.string.help_title)) }
+                            whereCode = { codeHelp = true }, help = ::showHelp)
                     }
                     Page.Profiles -> if (data != null) {
                         item { Text(stringResource(if (tunnel.profileId == null) R.string.profile_help else R.string.profile_switch_live)) }
                         items(data.profiles, key = { it.id }) { profile ->
                             ProfileCard(profile, data.selected, !work.working,
                                 select = {
-                                    if (profile.id != data.selected && tunnel.profileId != null) {
-                                        targetProfile = profile
+                                    if (tunnel.profileId != null && profile.plain && profile.id != data.selected) {
+                                        plainSwitch = profile
                                     } else {
                                         requestedProfile = profile.id
                                         model.select(profile.id)
@@ -283,7 +312,7 @@ internal fun TunnelScreen(
                     }
                     Page.Settings -> item {
                         Settings(theme, setTheme, language, setLanguage, ipv4Only, setIpv4Only, help = ::showHelp,
-                            manageAccess = { page = Page.Access })
+                            manageAccess = { page = Page.Access }, subscriptions = library?.subscriptions.orEmpty())
                     }
                 }
             }
@@ -294,17 +323,17 @@ internal fun TunnelScreen(
         close = { if (!work.working) { paste = false; model.dismiss() } },
         review = { submittingCode = true; model.preview(it) },
     )
-    targetProfile?.let { profile ->
+    plainSwitch?.let { profile ->
         AlertDialog(
-            onDismissRequest = { targetProfile = null },
+            onDismissRequest = { plainSwitch = null },
             title = { Text(profile.name) },
-            text = { Text(stringResource(R.string.profile_switch_live)) },
+            text = { Text(stringResource(R.string.plain_switch)) },
             confirmButton = { TextButton(onClick = {
-                targetProfile = null
+                plainSwitch = null
                 requestedProfile = profile.id
                 model.select(profile.id)
             }) { Text(stringResource(R.string.change_profile)) } },
-            dismissButton = { TextButton(onClick = { targetProfile = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { plainSwitch = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (codeHelp) AlertDialog(
@@ -390,19 +419,15 @@ private fun Home(
     library: Library, tunnel: TunnelState, presentation: ConnectionPresentation, working: Boolean,
     connect: (String) -> Unit, disconnect: () -> Unit, retry: () -> Unit, tryProfile: (String) -> Unit,
     enterCode: () -> Unit, scan: () -> Unit, resume: () -> Unit,
-    showProfiles: () -> Unit, whereCode: () -> Unit,
+    showProfiles: () -> Unit, whereCode: () -> Unit, help: () -> Unit,
 ) {
     val selected = library.active
     val engaged = tunnel.profileId != null
-    val signals = LocalSignals.current
     val phase = presentation.phase
-    val (icon, color) = when (phase) {
-        Phase.Idle -> "○" to MaterialTheme.colorScheme.onSurfaceVariant
-        Phase.Connected -> "✓" to signals.verified
-        Phase.Error -> "!" to signals.failure
-        else -> "◷" to signals.pending
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val look = look(phase)
+    val source = library.subscriptions.firstOrNull { source -> source.profiles.any { it.id == selected?.id } }
+    val notice = accessNotice(source?.access, System.currentTimeMillis())
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (library.needsNewAccess) {
             Panel {
                 Text(stringResource(R.string.legacy_access))
@@ -411,83 +436,79 @@ private fun Home(
                 }
             }
         }
-        Panel {
-            if (library.profiles.isEmpty() && !engaged) {
-                SectionTitle(R.string.add_subscription)
-                Text(stringResource(R.string.subscription_intro))
-                if (library.subscriptions.any { it.disabled }) {
-                    Text(stringResource(R.string.subscription_disabled), color = signals.failure)
-                }
-                if (library.pending != null) {
-                    Button(onClick = resume, enabled = !working) { Text(stringResource(R.string.resume_setup)) }
-                }
-                SetupButtons(working, enterCode, scan, whereCode)
-            } else {
-                Signal(stringResource(presentation.label), icon, color,
-                    reservedLabels = Phase.entries.map { it.label } + R.string.check_stale)
-                if (engaged || selected != null) {
-                    Button(
-                        onClick = { if (engaged) disconnect() else selected?.let { connect(it.id) } },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        enabled = phase != Phase.Disconnecting && (engaged || !working),
-                        colors = if (engaged) ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.primary,
-                        ) else ButtonDefaults.buttonColors(),
-                    ) {
-                        val action = when {
-                            phase == Phase.Disconnecting -> R.string.disconnecting
-                            !engaged -> R.string.connect
-                            phase == Phase.Connecting || phase == Phase.Verifying -> R.string.cancel
-                            else -> R.string.disconnect
-                        }
-                        Box(contentAlignment = Alignment.Center) {
-                            for (label in listOf(R.string.connect, R.string.disconnect, R.string.cancel, R.string.disconnecting)) {
-                                Text(stringResource(label), Modifier.alpha(0f).clearAndSetSemantics {})
-                            }
-                            Text(stringResource(action))
-                        }
-                    }
-                }
-                if (library.profiles.isNotEmpty()) {
-                    val chooser = stringResource(if (selected == null) R.string.choose_profile else R.string.change_profile)
-                    OutlinedButton(onClick = showProfiles, enabled = !working && phase != Phase.Disconnecting,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = chooser }) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.profile_label), style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(selected?.name ?: chooser, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                        Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-                library.subscriptions.firstOrNull { source -> source.profiles.any { it.id == selected?.id } }
-                    ?.let { SubscriptionStatus(it) }
-                if (engaged && (phase == Phase.Unverified || phase == Phase.Reconnecting)) {
-                    Text(stringResource(R.string.route_held), style = MaterialTheme.typography.bodyMedium)
-                }
-                tunnel.issue?.let { Text(stringResource(issueLabel(it)), style = MaterialTheme.typography.bodyMedium) }
-                if (phase == Phase.Error && !engaged) {
-                    Text(stringResource(R.string.regular_internet), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if ((phase == Phase.Error || phase == Phase.Unverified) && selected != null) {
-                    val next = nextProfile(library.profiles, selected.id)
-                        ?.takeIf { failureReason(tunnel.issue).suggestsAnotherProfile }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (next != null) {
-                            Button(onClick = { tryProfile(next.id) }, enabled = !working) {
-                                Text(stringResource(R.string.try_profile, next.name))
-                            }
-                        }
-                        TextButton(onClick = { if (engaged) retry() else connect(selected.id) }, enabled = !working) {
-                            Text(stringResource(R.string.retry))
-                        }
-                    }
-                }
+        if (library.profiles.isEmpty() && !engaged) {
+            Onboarding(library, working, enterCode, scan, resume, whereCode)
+            return@Column
+        }
+        val action = when {
+            phase == Phase.Disconnecting -> R.string.disconnecting
+            !engaged -> R.string.connect
+            phase == Phase.Connecting || phase == Phase.Verifying -> R.string.cancel
+            else -> R.string.disconnect
+        }
+        ConnectOrb(look, stringResource(action), enabled = phase != Phase.Disconnecting && (engaged || (!working && selected != null))) {
+            if (engaged) disconnect() else selected?.let { connect(it.id) }
+        }
+        val detail = when {
+            phase == Phase.Idle -> stringResource(R.string.tap_to_connect)
+            (phase == Phase.Connecting || phase == Phase.Reconnecting) && tunnel.issue == "network_missing" ->
+                stringResource(R.string.network_missing)
+            phase == Phase.Connecting -> stringResource(R.string.connecting_detail)
+            phase == Phase.Connected && !presentation.stale -> stringResource(R.string.check_ok)
+            phase == Phase.Unverified && engaged -> stringResource(R.string.route_held)
+            phase == Phase.Error && !engaged -> stringResource(R.string.regular_internet)
+            else -> null
+        }
+        StatusText(stringResource(presentation.label), detail, look)
+        RouteLine(selected?.name, look)
+        notice?.let { AccessLine(it) }
+        val failing = (phase == Phase.Error || phase == Phase.Unverified) && selected != null
+        val reason = when {
+            notice?.blocking == true -> null
+            else -> tunnel.issue?.takeUnless { it == "network_missing" && phase != Phase.Error }?.let { stringResource(issueLabel(it)) }
+        }
+        val next = nextProfile(library.profiles, selected?.id)
+            ?.takeIf { notice?.blocking != true && failureReason(tunnel.issue).suggestsAnotherProfile }
+        ProblemCard(failing && (reason != null || next != null), look, reason, null, next, working,
+            tryNext = { tryProfile(it.id) },
+            retry = { if (engaged) retry() else selected?.let { connect(it.id) } })
+        if (library.profiles.isNotEmpty()) {
+            ProfileChips(library.profiles, selected?.id, enabled = !working && phase != Phase.Disconnecting) {
+                if (it.id != selected?.id) tryProfile(it.id)
+            }
+            TextButton(onClick = showProfiles, enabled = !working && phase != Phase.Disconnecting) {
+                Text(stringResource(if (selected == null) R.string.choose_profile else R.string.change_profile))
             }
         }
+        TextButton(onClick = help) {
+            Icon(painterResource(R.drawable.ic_help), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.something_wrong))
+        }
+    }
+}
+
+@Composable
+private fun Onboarding(
+    library: Library, working: Boolean, enterCode: () -> Unit, scan: () -> Unit, resume: () -> Unit, whereCode: () -> Unit,
+) {
+    val tokens = LocalTokens.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Icon(painterResource(R.drawable.ic_tunnel), null, Modifier.size(72.dp), tint = tokens.accent)
+        Text(stringResource(R.string.add_subscription), style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.scan_or_paste), style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (library.subscriptions.any { it.disabled }) {
+            Signal(stringResource(R.string.subscription_disabled), "!", LocalSignals.current.failure)
+        }
+        if (library.pending != null) {
+            Button(onClick = resume, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.resume_setup))
+            }
+        }
+        SetupButtons(working, enterCode, scan, whereCode)
     }
 }
 
@@ -505,11 +526,15 @@ private fun SubscriptionStatus(source: Subscription) {
 
 @Composable
 private fun SetupButtons(working: Boolean, enterCode: () -> Unit, scan: () -> Unit, whereCode: () -> Unit) {
-    Button(onClick = enterCode, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.enter_code))
-    }
-    OutlinedButton(onClick = scan, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    Button(onClick = scan, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Icon(painterResource(R.drawable.ic_qr), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
         Text(stringResource(R.string.scan_qr))
+    }
+    OutlinedButton(onClick = enterCode, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Icon(painterResource(R.drawable.ic_paste), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.enter_code))
     }
     TextButton(onClick = whereCode) { Text(stringResource(R.string.where_code)) }
 }
@@ -525,6 +550,8 @@ private fun ProfileCard(profile: Profile, selected: String?, canSelect: Boolean,
             RadioButton(selected = selected == profile.id, enabled = canSelect, onClick = null)
             Column(Modifier.weight(1f)) {
                 Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                if (profile.plain) Text(stringResource(R.string.not_encrypted), style = MaterialTheme.typography.bodySmall,
+                    color = LocalTokens.current.warn)
             }
         }
         if (remove != null) TextButton(onClick = remove, enabled = !working) { Text(stringResource(R.string.remove)) }
@@ -608,9 +635,23 @@ private fun Settings(
     ipv4Only: Boolean, setIpv4Only: (Boolean) -> Unit,
     help: () -> Unit,
     manageAccess: () -> Unit,
+    subscriptions: List<Subscription>,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        OutlinedButton(onClick = manageAccess, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.manage_access)) }
+        Panel {
+            SectionTitle(R.string.section_access)
+            val now = System.currentTimeMillis()
+            subscriptions.forEach { AccessSummary(it, now) }
+            OutlinedButton(onClick = manageAccess, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.manage_access))
+            }
+        }
+        Panel {
+            SectionTitle(R.string.theme)
+            Choice(R.string.theme_dark, theme == "dark") { setTheme("dark") }
+            Choice(R.string.theme_light, theme == "light") { setTheme("light") }
+            Choice(R.string.theme_phone, theme == "system") { setTheme("system") }
+        }
         Panel {
             SectionTitle(R.string.language)
             Choice(R.string.language_system, language.isEmpty()) { setLanguage("") }
@@ -618,29 +659,49 @@ private fun Settings(
             Choice(R.string.language_ru, language == "ru") { setLanguage("ru") }
             Choice(R.string.language_zh, language.startsWith("zh")) { setLanguage("zh-CN") }
         }
-        TextButton(onClick = help) { Text(stringResource(R.string.help_title)) }
         Panel {
-            SectionTitle(R.string.theme)
-            Choice(R.string.theme_system, theme == "system") { setTheme("system") }
-            Choice(R.string.theme_light, theme == "light") { setTheme("light") }
-            Choice(R.string.theme_dark, theme == "dark") { setTheme("dark") }
-        }
-        Panel {
-            SectionTitle(R.string.ip_mode)
+            SectionTitle(R.string.section_connection)
+            Text(stringResource(R.string.ip_mode), style = MaterialTheme.typography.titleSmall)
             Choice(R.string.ip_mode_compatibility, ipv4Only) { setIpv4Only(true) }
             Choice(R.string.ip_mode_dual_stack, !ipv4Only) { setIpv4Only(false) }
-            Text(stringResource(R.string.ip_mode_hint))
+            Text(stringResource(R.string.ip_mode_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Panel {
             SectionTitle(R.string.about)
             val core = remember { Androidbridge.coreVersion() }
             Text(stringResource(R.string.version_app, BuildConfig.VERSION_NAME))
-            Text(stringResource(R.string.version_core, core))
+            Text(stringResource(R.string.version_core, core), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = help) { Text(stringResource(R.string.help_title)) }
         }
         Panel {
             SectionTitle(R.string.privacy)
-            Text(stringResource(R.string.privacy_body))
+            Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** End date and traffic of one access, when the provider reports them. */
+@Composable
+private fun AccessSummary(source: Subscription, now: Long) {
+    val access = source.access ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tokens = LocalTokens.current
+    accessNotice(access, now)?.takeIf { it.serious }?.let { AccessLine(it); return }
+    access.expiresAt?.let {
+        Text(stringResource(R.string.access_until, formatDay(it)),
+            color = if (access.endsSoon(now)) tokens.warn else MaterialTheme.colorScheme.onSurface)
+    }
+    if (access.totalBytes != null && access.usedBytes != null) {
+        Text(stringResource(R.string.access_used, android.text.format.Formatter.formatShortFileSize(context, access.usedBytes),
+            android.text.format.Formatter.formatShortFileSize(context, access.totalBytes)),
+            color = if (access.nearQuota) tokens.warn else MaterialTheme.colorScheme.onSurface)
+        LinearProgressIndicator(
+            progress = { (access.usedBytes.toFloat() / access.totalBytes).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (access.nearQuota) tokens.warn else tokens.accent, trackColor = tokens.line,
+        )
     }
 }
 
@@ -655,19 +716,22 @@ private fun Choice(label: Int, selected: Boolean, click: () -> Unit) {
 
 @Composable
 private fun Panel(content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalTokens.current.line)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
 }
 
 @Composable
-private fun SectionTitle(id: Int) = Text(stringResource(id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun SectionTitle(id: Int) = Text(stringResource(id), style = MaterialTheme.typography.labelLarge,
+    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun Signal(text: String, symbol: String, color: Color, reservedLabels: List<Int> = emptyList()) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = color.copy(alpha = 0.10f),
         shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -678,7 +742,7 @@ private fun Signal(text: String, symbol: String, color: Color, reservedLabels: L
                     Text(stringResource(label), Modifier.alpha(0f).clearAndSetSemantics {},
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
+                Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

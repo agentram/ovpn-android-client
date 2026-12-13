@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : AppCompatActivity() {
     private lateinit var model: TunnelViewModel
     private var pendingProfile: String? = null
-    private var theme by mutableStateOf("system")
+    private var theme by mutableStateOf(DEFAULT_THEME)
     private var ipv4Only by mutableStateOf(BuildConfig.DEFAULT_IPV4_ONLY)
 
     private val permission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         model = ViewModelProvider(this)[TunnelViewModel::class.java]
         pendingProfile = savedInstanceState?.getString("pending_profile")
         val settings = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        theme = settings.getString("theme", "system") ?: "system"
+        theme = settings.getString("theme", DEFAULT_THEME) ?: DEFAULT_THEME
         ipv4Only = settings.getBoolean(IPV4_ONLY_SETTING, BuildConfig.DEFAULT_IPV4_ONLY)
         enableEdgeToEdge()
         setContent {

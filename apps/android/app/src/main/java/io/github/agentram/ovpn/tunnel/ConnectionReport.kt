@@ -87,7 +87,7 @@ internal data class ReportEvent(
 private val issueCodes = setOf(
     "profile_changed", "permission_denied", "permission_revoked", "foreground_failed", "tun_failed",
     "endpoint_dns", "network_missing", "socket_protection", "probe_failed", "engine_start",
-    "engine_config", "engine_busy", "invalid_profile", "service_failed", "server_unreachable", "connect_timeout",
+    "engine_config", "engine_busy", "invalid_profile", "service_failed", "server_unreachable", "connect_timeout", "access_expired", "access_quota",
 )
 
 internal data class RecentProfileReport(

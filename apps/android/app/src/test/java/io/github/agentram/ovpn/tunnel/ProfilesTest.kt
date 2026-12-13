@@ -101,5 +101,16 @@ class ProfilesTest {
         assertEquals(400L, recovered.subscriptions.single().attemptedAt)
     }
 
+    @Test fun libraryWrittenByVersion035StillLoads() {
+        // Literal file of 0.3.5: no "access" key in subscriptions.
+        val old = """{"schema":1,"selected":"s1/tls-id","cachedAccess":[],"needsNewAccess":false,"activation":null,"manual":[],
+            "subscriptions":[{"id":"s1","url":"$endpoint","profiles":[{"id":"s1/tls-id","name":"TLS","host":"example.test",
+            "transport":"tls","link":"fixture-tls"}],"updatedAt":5,"disabled":false,"attemptedAt":5,"rejected":[]}]}"""
+        val library = decodeLibrary(old.toByteArray())
+        assertEquals("TLS", library.active?.name)
+        assertNull(library.subscriptions.single().access)
+        assertFalse(String(library.encode()).contains("\"access\":{"))
+    }
+
     private fun Profile.row() = PreviewRow(name, host, transport, null, this)
 }

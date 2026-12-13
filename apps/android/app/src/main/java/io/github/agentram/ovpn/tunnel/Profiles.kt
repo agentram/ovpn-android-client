@@ -38,6 +38,7 @@ internal data class Subscription(
     val supportId: String? = null, val revision: String? = null, val disabled: Boolean = false,
     val attemptedAt: Long = 0, val refreshIssue: String? = null,
     val rejected: List<RejectedProfile> = emptyList(),
+    val access: AccessStatus? = null,
 ) {
     val host: String get() = java.net.URI(url).host
 }
@@ -110,6 +111,14 @@ internal data class Library(
             else it
         })
 
+    /** The provider withdrew the profiles because access ended; keep them so the access can resume. */
+    fun noteAccess(source: Subscription, download: SubscriptionDownload): Library =
+        copy(subscriptions = subscriptions.map {
+            if (it.id == source.id && it.url == source.url) it.copy(access = download.access,
+                attemptedAt = download.updatedAt, refreshIssue = null)
+            else it
+        })
+
     fun noteRejected(source: Subscription, rejected: List<RejectedProfile>): Library =
         copy(subscriptions = subscriptions.map {
             if (it.id == source.id && it.url == source.url) it.copy(rejected = rejected) else it
@@ -121,7 +130,8 @@ internal data class Library(
 private fun Subscription.withProfiles(rows: List<Profile>, download: SubscriptionDownload?, rejected: List<RejectedProfile>) =
     copy(profiles = rows.map { it.copy(id = "$id/${it.id}") }, rejected = rejected, updatedAt = download?.updatedAt ?: updatedAt,
         supportId = download?.supportId ?: supportId, revision = download?.revision ?: revision, disabled = false,
-        attemptedAt = download?.updatedAt ?: attemptedAt, refreshIssue = null)
+        attemptedAt = download?.updatedAt ?: attemptedAt, refreshIssue = null,
+        access = if (download != null) download.access else access)
 
 internal fun decodePreview(json: String, source: String?): ImportPreview {
     val obj = JSONObject(json)
@@ -148,6 +158,10 @@ internal fun Library.encode(): ByteArray = JSONObject()
         JSONObject().put("id", it.id).put("url", it.url).put("profiles", it.profiles.toJson())
             .put("updatedAt", it.updatedAt).put("supportId", it.supportId).put("revision", it.revision).put("disabled", it.disabled)
             .put("attemptedAt", it.attemptedAt).put("refreshIssue", it.refreshIssue)
+            .put("access", it.access?.let { access ->
+                JSONObject().put("state", access.state).put("expiresAt", access.expiresAt)
+                    .put("usedBytes", access.usedBytes).put("totalBytes", access.totalBytes)
+            } ?: JSONObject.NULL)
             .put("rejected", JSONArray(it.rejected.map { row ->
                 JSONObject().put("name", row.name).put("transport", row.transport).put("issue", row.issue)
             }))
@@ -166,7 +180,12 @@ internal fun decodeLibrary(raw: ByteArray, persistMigration: (Library) -> Unit =
             it.optJSONArray("rejected")?.let { rows -> (0 until rows.length()).mapNotNull(rows::optJSONObject) }
                 .orEmpty().take(MAX_REJECTED).map { row ->
                     RejectedProfile(row.optString("name"), row.optString("transport"), row.optString("issue"))
-                })
+                },
+            it.optJSONObject("access")?.let { access ->
+                fun long(key: String) = if (access.has(key) && !access.isNull(key)) access.optLong(key) else null
+                AccessStatus(access.optString("state").takeIf { s -> s == ACCESS_EXPIRED || s == ACCESS_QUOTA },
+                    long("expiresAt"), long("usedBytes"), long("totalBytes")).takeUnless { a -> a.empty }
+            })
     }.partition {
         legacyAccount && subscriptionUrl(it.url)?.encodedPath == "/account/profiles"
     }

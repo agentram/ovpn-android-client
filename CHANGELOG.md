@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- New look shared with OVPN Desk: blue-black base, one cobalt accent, green, amber and red only for state, one icon set. Dark is the default; Light and Same as phone stay in Settings, and a theme chosen earlier is kept.
+- Home is one large button whose ring shows the state, a status line, a **This phone → profile** line that animates while traffic flows, profile chips that switch in one tap (also while the VPN is on), and **Something not working?** for the diagnostic report. Plain XHTTP profiles carry an open-lock mark and stay usable.
+- First start offers **Scan QR code** and **Enter code**.
+- Settings are grouped: access, appearance, language, connection, about.
+- When the subscription sends `Subscription-Userinfo`, Settings shows the access end date and traffic used of the limit, and Home warns 7 days before the end or at 80 % of the limit. When the provider withdraws the profiles because access ended or the limit was reached (`OVPN-Subscription-Reason: expired` or `quota`, Core 1.18.0), the profiles are kept and Home says so instead of reporting a connection failure; they work again after the next update.
+- If the provider withdraws a running profile for one of these reasons, the VPN turns off with that reason. A passed end date or a full counter alone only warns, since the device clock or a pending refresh can be wrong.
+- Switching a running VPN to an unencrypted profile asks first; **Try ⟨next⟩** offers encrypted profiles before unencrypted ones.
+- Looping motion stops when the phone turns animations off.
+- Emulator journeys select profiles by stable test ids and upload their screenshots.
+- The development APK and the unsigned bundle from CI are kept for 3 days. The emulator job gets the APK from the run's cache, and full artifact storage no longer fails a run.
+
 ## 0.3.5
 
 - A connect, profile switch or reconnect settles within 25 seconds. Retries inside that time are silent; the app shows one reason: no internet, server not found, server did not answer, sites do not open through the server, or blocked by phone settings.

@@ -237,7 +237,7 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
             null
         }
         val download = url?.let { client().download(it) }
-        val data = if (download == null) raw else download.text ?: throw TunnelIssue("no_compatible")
+        val data = if (download == null) raw else download.text ?: throw emptyDownload(download)
         val preview = decodePreview(Androidbridge.inspect(data), url?.toString())
         TunnelRuntime.importRejected = preview.rejected
         WorkState(preview = preview.copy(download = download))
@@ -264,7 +264,7 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         }
         val url = invite.deviceUrl(pending.session)
         val download = client.download(url)
-        val text = download.text ?: throw TunnelIssue("no_compatible")
+        val text = download.text ?: throw emptyDownload(download)
         val preview = decodePreview(Androidbridge.inspect(text), url.toString()).copy(download = download)
         TunnelRuntime.importRejected = preview.rejected
         store.update { it.import(preview).copy(pending = null) }
@@ -332,3 +332,10 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 }
+
+/** Why a subscription answered without profiles, as the user should hear it. */
+internal fun emptyDownload(download: SubscriptionDownload) = TunnelIssue(when (download.access?.state) {
+    ACCESS_EXPIRED -> "access_expired"
+    ACCESS_QUOTA -> "access_quota"
+    else -> "no_compatible"
+})
