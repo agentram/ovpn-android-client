@@ -14,6 +14,10 @@ from run import ROOT, PRIVATE, background, check, command, port, until
 NAMESPACE = "io.github.agentram.ovpn.tunnel"
 PACKAGE = NAMESPACE + ".dev"
 ACTIVITY = f"{PACKAGE}/{NAMESPACE}.MainActivity"
+# The system share sheet, by the window that has focus.
+SHARE_SHEET = re.compile(r"ChooserActivity|ResolverActivity")
+# A slow emulator can put "System UI isn't responding" over the app.
+NOT_RESPONDING = re.compile(r"^(.+) isn.t responding$")
 
 
 class Emulator:
@@ -82,17 +86,32 @@ class Emulator:
         except (ET.ParseError, AssertionError, subprocess.TimeoutExpired):
             return []
 
+    def match(self, label, *, enabled=False):
+        nodes = self.screen()
+        for node in nodes:
+            attrs = node.attrib
+            if enabled and attrs.get("enabled") != "true":
+                continue
+            if (label in attrs.get("text", "").splitlines() or
+                    label in (attrs.get("content-desc"), attrs.get("resource-id"))):
+                return attrs
+        self.wait_for_system(nodes)
+        return None
+
+    def wait_for_system(self, nodes):
+        """Answer Wait when another app is not responding; fail when O Tunnel is."""
+        for node in nodes:
+            name = NOT_RESPONDING.match(node.get("text", ""))
+            if not name:
+                continue
+            check(name.group(1) != "O Tunnel", "O Tunnel is not responding")
+            wait = next((other for other in nodes if other.get("text") == "Wait"), None)
+            if wait is not None:
+                self.tap_node(wait.attrib)
+            return
+
     def find(self, label, timeout=30, *, enabled=False):
-        def visible():
-            for node in self.screen():
-                attrs = node.attrib
-                if enabled and attrs.get("enabled") != "true":
-                    continue
-                if (label in attrs.get("text", "").splitlines() or
-                        label in (attrs.get("content-desc"), attrs.get("resource-id"))):
-                    return attrs
-            return None
-        return until(visible, f"Android shows {label!r}", timeout)
+        return until(lambda: self.match(label, enabled=enabled), f"Android shows {label!r}", timeout)
 
     def tap(self, label, timeout=30):
         self.tap_node(self.find(label, timeout))
@@ -108,7 +127,8 @@ class Emulator:
         end = time.monotonic() + timeout
         down, previous = True, None
         while True:
-            nodes = [node.attrib for node in self.screen()]
+            elements = self.screen()
+            nodes = [node.attrib for node in elements]
             for attrs in nodes:
                 box = [int(n) for n in re.findall(r"\d+", attrs.get("bounds", ""))]
                 if (len(box) == 4 and box[2] > box[0] and box[3] > box[1] and
@@ -116,6 +136,7 @@ class Emulator:
                          label in (attrs.get("content-desc"), attrs.get("resource-id")))):
                     return attrs
             check(time.monotonic() < end, f"Timed out: scrolling to {label!r}")
+            self.wait_for_system(elements)
             layout = [(attrs.get("text"), attrs.get("bounds")) for attrs in nodes]
             if nodes and layout == previous:
                 down = not down
@@ -131,6 +152,29 @@ class Emulator:
                 return
             previous = layout
             self.swipe(down=False)
+
+    def focused_window(self):
+        for line in self.shell("dumpsys", "window").splitlines():
+            if "mCurrentFocus=" in line:
+                return line.strip()
+        return ""
+
+    def leave_share_sheet(self, label, timeout=30):
+        """Close the share sheet with Back and return the app's label once shown.
+
+        A Back sent while the sheet is still opening can be lost, so wait for
+        the sheet to take focus, and press Back again only while it keeps it:
+        a Back that reaches the app would close the app's own dialog.
+        """
+        until(lambda: SHARE_SHEET.search(self.focused_window()), "Android share sheet has focus", timeout)
+
+        def closed():
+            if SHARE_SHEET.search(self.focused_window()):
+                self.shell("input", "keyevent", "KEYCODE_BACK")
+                time.sleep(0.5)
+                return None
+            return self.match(label)
+        return until(closed, f"Share sheet closed and Android shows {label!r}", timeout)
 
     def describe(self):
         """Labels on screen, to explain a failed journey without a screenshot."""
@@ -398,8 +442,7 @@ def tunnels(emulator, directory):
     check(decoded.get("tunnel", {}).get("issue") == "probe_failed", "Report lacks the failed check")
     check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test', report),
           "Report leaked credentials or profile addresses")
-    emulator.shell("input", "keyevent", "KEYCODE_BACK")
-    emulator.tap("Close")
+    emulator.tap_node(emulator.leave_share_sheet("Close"))
     emulator.tap_scrolled("Try Encrypted fallback")
     emulator.top()
     emulator.find("VPN is on", 40)
@@ -454,8 +497,7 @@ def diagnostic_report(emulator):
     if directory:
         Path(directory).mkdir(exist_ok=True, parents=True)
         (Path(directory) / "android-diagnostic-report.json").write_text(json.dumps(decoded, indent=2) + "\n")
-    emulator.shell("input", "keyevent", "KEYCODE_BACK")
-    emulator.tap("Close")
+    emulator.tap_node(emulator.leave_share_sheet("Close"))
     emulator.shell("run-as", PACKAGE, "rm", "-r", folder)
     print("PASS one-button diagnostic report records opened sites without access data", flush=True)
 

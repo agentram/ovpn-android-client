@@ -6,10 +6,27 @@
 +	"gvisor.dev/gvisor/pkg/tcpip"
 @@ -13,0 +16 @@
 +	"gvisor.dev/gvisor/pkg/tcpip/link/nested"
-@@ -74 +77 @@
+@@ -18,2 +21,3 @@
+-	tunFd   int
+-	options *Config
++	tunFd    int
++	options  *Config
++	endpoint stack.LinkEndpoint
+@@ -45,0 +50,2 @@
++// Close releases what the packet endpoint opened. The stack has stopped reading
++// by now; the TUN descriptor itself stays with its owner.
+@@ -46,0 +53,4 @@
++	if t.endpoint != nil {
++		t.endpoint.Close()
++		t.endpoint = nil
++	}
+@@ -74 +84 @@
 -	return fdbased.New(&fdbased.Options{
 +	endpoint, err := fdbased.New(&fdbased.Options{
-@@ -78,0 +82,32 @@
+@@ -78,0 +89,35 @@
++	if err == nil {
++		t.endpoint = endpoint
++	}
 +	observer := androidTunObserver.Load()
 +	if err != nil || observer == nil {
 +		return endpoint, err

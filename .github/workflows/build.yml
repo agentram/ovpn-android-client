@@ -83,6 +83,9 @@ jobs:
         run: |
           go -C .build/core test ./mobile/androidbridge
           .build/core/apps/android/build-core.sh
+      - name: Build the Go bridge tests for the emulator
+        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && inputs.scope != 'package'
+        run: scripts/bridge_device_test.sh build x86_64 .build/core/apps/android/app/build/outputs/bridge/androidbridge.test
       - name: Scan Go bridge dependencies
         run: .build/core/apps/android/build-core.sh --audit-only
       - name: Scan resolved Maven dependencies
@@ -117,12 +120,15 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/check_mobile_artifact.py" "${artifacts[@]}"
           echo "value=$version" >> "$GITHUB_OUTPUT"
           echo "apk-key=debug-apk-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      # The emulator job takes the APK from here, so it does not depend on artifact storage.
+      # The emulator job takes the APK and the bridge tests from here, so it does
+      # not depend on artifact storage.
       - name: Hand the APK to the emulator job
         if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && inputs.scope != 'package'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+            .build/core/apps/android/app/build/outputs/bridge/androidbridge.test
           key: ${{ steps.version.outputs.apk-key }}
       - name: Upload development APK
         id: apk
@@ -189,9 +195,19 @@ jobs:
       - name: Restore the tested APK
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+            .build/core/apps/android/app/build/outputs/bridge/androidbridge.test
           key: ${{ needs.build.outputs.apk-key }}
           fail-on-cache-miss: true
+      # The emulator's data partition needs about 7.5 GB; hosted runners can
+      # start with less free space. Remove toolchains this job never uses.
+      - name: Free disk space for the emulator
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL "$ANDROID_HOME/ndk"
+          df -h /
       - name: Install Android SDK and rootable system image
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -249,7 +265,12 @@ jobs:
             echo "Android emulator did not finish booting" >&2
             exit 1
           fi
+          # Run the journeys even when the bridge tests fail, then report both.
+          bridge=0
+          ANDROID_SERIAL="$OVPN_E2E_ANDROID_SERIAL" "$GITHUB_WORKSPACE/scripts/bridge_device_test.sh" \
+            run apps/android/app/build/outputs/bridge/androidbridge.test || bridge=$?
           python3 -B tests/e2e/run.py android
+          test "$bridge" -eq 0
       - name: Upload the sample diagnostic report
         if: always()
         continue-on-error: true

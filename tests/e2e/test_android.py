@@ -100,5 +100,94 @@ class ScrollTests(unittest.TestCase):
             self.emulator(FakePage(["row 0"])).reveal("absent", timeout=0.05)
 
 
+class FakeShareSheet:
+    """A share sheet that takes focus late and loses the first Back sent to it."""
+    APP = "mCurrentFocus=Window{1 u0 io.github.agentram.ovpn.tunnel.dev/io.github.agentram.ovpn.tunnel.MainActivity}"
+    SHEET = "mCurrentFocus=Window{2 u0 com.android.intentresolver/com.android.intentresolver.ChooserActivity}"
+
+    def __init__(self, lost_backs=1, opening_polls=2):
+        self.lost_backs, self.opening_polls, self.open, self.backs = lost_backs, opening_polls, True, 0
+
+    def focus(self):
+        if self.opening_polls:
+            self.opening_polls -= 1
+            return "mCurrentFocus=null"
+        return self.SHEET if self.open else self.APP
+
+    def shell(self, *args, **_):
+        if args == ("dumpsys", "window"):
+            return f"WINDOW MANAGER\n  {self.focus()}\n"
+        if args == ("input", "keyevent", "KEYCODE_BACK"):
+            self.backs += 1
+            if self.lost_backs:
+                self.lost_backs -= 1
+            else:
+                self.open = False
+            return ""
+        raise AssertionError(f"Unexpected command: {args}")
+
+    def screen(self):
+        label = "No apps can perform this action." if self.open else "Close"
+        return [ET.Element("node", text=label, bounds="[0,0][320,48]")]
+
+
+class ShareSheetTests(unittest.TestCase):
+    def emulator(self, sheet):
+        emulator = android.Emulator.__new__(android.Emulator)
+        emulator.screen, emulator.shell = sheet.screen, sheet.shell
+        patcher = mock.patch.object(android.time, "sleep")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return emulator
+
+    def test_presses_back_again_when_the_first_is_lost(self):
+        sheet = FakeShareSheet(lost_backs=1)
+        self.assertEqual(self.emulator(sheet).leave_share_sheet("Close")["text"], "Close")
+        self.assertEqual(sheet.backs, 2)
+
+    def test_one_back_when_the_sheet_closes(self):
+        sheet = FakeShareSheet(lost_backs=0)
+        self.emulator(sheet).leave_share_sheet("Close")
+        self.assertEqual(sheet.backs, 1)
+
+    def test_never_presses_back_into_the_app(self):
+        sheet = FakeShareSheet(lost_backs=0, opening_polls=0)
+        sheet.open = False
+        with self.assertRaisesRegex(AssertionError, "share sheet has focus"):
+            self.emulator(sheet).leave_share_sheet("Close", timeout=0.05)
+        self.assertEqual(sheet.backs, 0)
+
+
+class NotRespondingTests(unittest.TestCase):
+    def emulator(self, owner):
+        emulator = android.Emulator.__new__(android.Emulator)
+        state = {"dialog": True, "taps": []}
+
+        def screen():
+            if state["dialog"]:
+                return [ET.Element("node", text=f"{owner} isn't responding", bounds="[0,0][320,48]"),
+                        ET.Element("node", text="Close app", bounds="[0,48][320,96]"),
+                        ET.Element("node", text="Wait", bounds="[0,96][320,144]")]
+            return [ET.Element("node", text="Add subscription", bounds="[0,0][320,48]")]
+
+        def shell(*args, **_):
+            state["taps"].append(args)
+            state["dialog"] = False
+            return ""
+        emulator.screen, emulator.shell = screen, shell
+        return emulator, state
+
+    def test_waits_for_a_slow_system_ui(self):
+        emulator, state = self.emulator("System UI")
+        self.assertEqual(emulator.find("Add subscription", timeout=5)["text"], "Add subscription")
+        self.assertEqual(state["taps"], [("input", "tap", 160, 120)])
+
+    def test_fails_when_o_tunnel_does_not_respond(self):
+        emulator, state = self.emulator("O Tunnel")
+        with self.assertRaisesRegex(AssertionError, "O Tunnel is not responding"):
+            emulator.find("Add subscription", timeout=5)
+        self.assertEqual(state["taps"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

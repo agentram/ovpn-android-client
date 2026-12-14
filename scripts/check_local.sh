@@ -82,6 +82,8 @@ test "$("$analyzer" manifest version-code "$apk")" = "$version_code"
 python3 scripts/check_mobile_artifact.py "$apk" "$aab"
 
 if [[ -n "${ANDROID_SERIAL:-}" ]]; then
+  step "Go bridge tests on $ANDROID_SERIAL"
+  scripts/bridge_device_test.sh
   step "Emulator journeys on $ANDROID_SERIAL"
   (cd "$core" && OVPN_E2E_ANDROID_SERIAL="$ANDROID_SERIAL" OVPN_E2E_ANDROID_APK="$apk" \
     python3 -B tests/e2e/run.py android)

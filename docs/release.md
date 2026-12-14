@@ -22,7 +22,8 @@ The script runs the repository checks, prepares the pinned core, tests and
 scans the Go bridge, runs the Maven audit, JVM tests and lint, builds the
 debug APK and AAB, and verifies them. It ends with `Android checks passed`.
 Set `ANDROID_SERIAL` to a disposable, rootable emulator to include the VPN
-journeys.
+journeys and the Android-only Go bridge tests (`scripts/bridge_device_test.sh`),
+which restart the engine on a real Android kernel.
 
 The Android build includes both ABIs and checks 16 KB APK alignment. Emulator
 journeys use disposable profiles. The package job verifies the APK version and scans
@@ -48,7 +49,8 @@ Run the local checks before pushing. Scan the staged changes with
 workflow runs on demand: add the `ci:full` label to a ready PR, or run it
 manually with `package`, `emulator` or `all`. It runs the Go bridge, Maven
 dependency audit, JVM tests and lint, then makes the versioned debug APK and
-unsigned AAB. The emulator runs its VPN journeys with that exact APK.
+unsigned AAB. The emulator runs the Android-only Go bridge tests and its VPN
+journeys with that exact APK.
 The package job also runs on `main` when a Go or Gradle cache key input
 changes, and weekly, so PRs restore warm caches; those runs upload nothing.
 Download the files from the run summary. The debug APK installs separately

@@ -1,0 +1,36 @@
+--- a/pkg/tcpip/link/fdbased/endpoint.go
++++ b/pkg/tcpip/link/fdbased/endpoint.go
+@@ -847,2 +847,20 @@
+-// Close implements stack.LinkEndpoint.
+-func (e *endpoint) Close() {}
++// The dispatchers that read packets release their stop descriptors on Close.
++var (
++	_ interface{ Close() } = (*readVDispatcher)(nil)
++	_ interface{ Close() } = (*recvMMsgDispatcher)(nil)
++)
++
++// Close implements stack.LinkEndpoint. It stops the dispatch loops, waits for
++// them and releases their stop descriptors; the packet FDs stay with the caller.
++func (e *endpoint) Close() {
++	e.Attach(nil)
++	e.Wait()
++	e.mu.Lock()
++	defer e.mu.Unlock()
++	for _, dispatcher := range e.inboundDispatchers {
++		if stop, ok := dispatcher.(interface{ Close() }); ok {
++			stop.Close()
++		}
++	}
++	e.inboundDispatchers = nil
++}
+--- a/pkg/tcpip/link/stopfd/stopfd.go
++++ b/pkg/tcpip/link/stopfd/stopfd.go
+@@ -42,0 +43,8 @@
++// Close releases the eventfd. Call it once nothing can stop or wait on it.
++func (sf *StopFD) Close() {
++	if sf.EFD >= 0 {
++		_ = unix.Close(sf.EFD)
++		sf.EFD = -1
++	}
++}
++

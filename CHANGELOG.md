@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- Each engine restart (a retry, a network change, a profile switch) no longer leaves one descriptor open. The packet reader of the old engine already ended; the event descriptor that stops it was never closed. The bridge patches gVisor's fdbased endpoint to release it when Xray closes the Android TUN; the TUN itself stays with the service. The app's licenses now include gVisor, and the dependency scan also checks every pinned module before the local patches replace Xray and gVisor.
+- The emulator job runs the Go bridge on Android: a test restarts and switches the engine twelve times and checks that no goroutine or descriptor is left behind.
+- Emulator journeys close the share sheet reliably: they wait for it to take focus and press Back only while it keeps it. They answer **Wait** when System UI is slow to respond after boot, and the emulator job frees runner disk space before it starts.
+- A test keeps the screen showing a connect or reconnect in progress when the app is opened during one.
+
 ## 0.4.1
 
 - Build with OVPN Core 1.18.2 and Go 1.27.5. This picks up the fixes for

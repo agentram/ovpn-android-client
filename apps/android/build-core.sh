@@ -19,11 +19,20 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/core" "$work/tools"
 git -C "$repo" archive HEAD -- go.mod go.sum LICENSE internal mobile | tar -xf - -C "$work/core"
 cd "$work/core"
-bash mobile/androidbridge/patches/apply-android-xray.sh ./xray-android
 export GOBIN="$work/tools"
 export PATH="$GOBIN:$JAVA_HOME/bin:$PATH"
 if [[ "${1:-}" == "--audit-only" ]]; then
     go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+    # The patched Xray and gVisor copies are local replacements that the
+    # vulnerability database cannot match. Check every pinned module first;
+    # a module scan needs one package at the module root.
+    mkdir "$work/modules"
+    cp go.mod go.sum "$work/modules/"
+    echo 'package modules' > "$work/modules/doc.go"
+    govulncheck -C "$work/modules" -scan module
+fi
+bash mobile/androidbridge/patches/apply-android-xray.sh ./xray-android
+if [[ "${1:-}" == "--audit-only" ]]; then
     ndk_bins=("$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
     test "${#ndk_bins[@]}" -eq 1
     GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
@@ -44,5 +53,8 @@ mkdir -p "$work/assets/licenses" "$android_dir/app/libs"
 cp LICENSE "$work/assets/licenses/OVPN.txt"
 cp "$xray_dir/LICENSE" "$work/assets/licenses/Xray-core.txt"
 go list -m -f '{{.Path}} {{.Version}}' github.com/xtls/xray-core > "$work/assets/licenses/Xray-core-version.txt"
+cp "$(go list -m -f '{{.Dir}}' gvisor.dev/gvisor)/LICENSE" "$work/assets/licenses/gVisor.txt"
+printf '%s, with the changes in mobile/androidbridge/patches\n' \
+    "$(go list -m -f '{{.Path}} {{.Version}}' gvisor.dev/gvisor)" > "$work/assets/licenses/gVisor-version.txt"
 "$JAVA_HOME/bin/jar" uf "$work/androidbridge.aar" -C "$work" assets
 mv "$work/androidbridge.aar" "$android_dir/app/libs/androidbridge.aar"
