@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -69,6 +70,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 /** How a phase looks: one color family per meaning, as in Desk. */
 internal enum class Look { Off, Busy, On, Warn, Fail }
@@ -226,17 +229,23 @@ internal fun RouteLine(profile: String?, look: Look) {
                     PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()), phase.dp.toPx()))
                 drawCircle(color, 4.dp.toPx(), Offset(size.width, y))
             }
-            Endpoint(R.drawable.ic_globe, profile ?: "—")
+            val server = remember(profile) { flaggedName(profile ?: "—") }
+            Endpoint(R.drawable.ic_globe, server.name, server.flag, server.spoken(currentLocale()))
         }
     }
 }
 
 @Composable
-private fun Endpoint(icon: Int, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
+
+@Composable
+private fun Endpoint(icon: Int, label: String, flag: String? = null, spoken: String = label) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        if (flag != null) Text(flag, fontSize = 18.sp)
+        else Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 120.dp))
+            modifier = Modifier.widthIn(max = 150.dp))
     }
 }
 
@@ -263,12 +272,14 @@ private fun ProfileChip(profile: Profile, active: Boolean, enabled: Boolean, cli
     val tokens = LocalTokens.current
     val border by animateColorAsState(if (active) tokens.accent else tokens.lineStrong, tween(250), label = "chip")
     val unencrypted = stringResource(R.string.not_encrypted)
+    val named = remember(profile.name) { flaggedName(profile.name) }
+    val spoken = named.spoken(currentLocale())
     Surface(
         shape = RoundedCornerShape(50),
         color = if (active) tokens.accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, border),
         modifier = Modifier.heightIn(min = 40.dp).testTag("chip:${profile.name}")
-            .semantics { selected = active; if (profile.plain) contentDescription = "${profile.name}, $unencrypted" }
+            .semantics { selected = active; if (profile.plain) contentDescription = "$spoken, $unencrypted" else if (named.flag != null) contentDescription = spoken }
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = click),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,

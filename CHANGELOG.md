@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- The home screen shows the flag of the country the VPN connects to in place of the globe, when the profile name starts with one, as Core 1.21.0 publishes it. TalkBack reads the country in words. Names without a flag look as before.
+- Add the Trivy scan that Core runs: monthly and by hand while the repository is private, for every change once it is public.
+
 ## 0.4.3
 
 - The scheduled package build and dependency audit run monthly instead of weekly to save GitHub Actions minutes. The app itself does not change.
