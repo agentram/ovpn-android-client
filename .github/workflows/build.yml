@@ -2,7 +2,7 @@ name: Android
 
 # Packages and emulator journeys run on demand: add the `ci:full` label to a
 # ready PR or use workflow_dispatch. Run scripts/check_local.sh before review.
-# Pushes that change a cache key input, and a weekly run, build the packages on
+# Pushes that change a cache key input, and a monthly run, build the packages on
 # main without uploading them: PRs can only restore caches saved on main.
 on:
   push:
@@ -17,7 +17,7 @@ on:
       - apps/android/gradle/libs.versions.toml
       - .github/workflows/build.yml
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 2 * *'
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, labeled]

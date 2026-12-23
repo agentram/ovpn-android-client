@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- The scheduled package build and dependency audit run monthly instead of weekly to save GitHub Actions minutes. The app itself does not change.
+
 ## 0.4.2
 
 - Each engine restart (a retry, a network change, a profile switch) no longer leaves one descriptor open. The packet reader of the old engine already ended; the event descriptor that stops it was never closed. The bridge patches gVisor's fdbased endpoint to release it when Xray closes the Android TUN; the TUN itself stays with the service. The app's licenses now include gVisor, and the dependency scan also checks every pinned module before the local patches replace Xray and gVisor.

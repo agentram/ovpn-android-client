@@ -52,7 +52,7 @@ dependency audit, JVM tests and lint, then makes the versioned debug APK and
 unsigned AAB. The emulator runs the Android-only Go bridge tests and its VPN
 journeys with that exact APK.
 The package job also runs on `main` when a Go or Gradle cache key input
-changes, and weekly, so PRs restore warm caches; those runs upload nothing.
+changes, and monthly, so PRs restore warm caches; those runs upload nothing.
 Download the files from the run summary. The debug APK installs separately
 and uses the build runner's debug signing identity. For upgrades that
 preserve app data, use a consistent signer.
