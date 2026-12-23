@@ -1,4 +1,6 @@
-# Release and validation
+# Checks, packages and signing
+
+For maintainers and contributors. To build the app for yourself, see [build from source](build.md).
 
 `VERSION` is the application version. Keep it aligned with the first numbered
 changelog entry and the README. The pinned OVPN core has its own version. The signing workflow requires the SHA of a published stable core tag.
@@ -12,7 +14,7 @@ actionlint
 ```
 
 Run the checks of the Quality and Android workflows from a clean commit with
-the prerequisites in the [Android guide](../apps/android/README.md):
+the tools from [build from source](build.md), `actionlint` and `gitleaks`:
 
 ```sh
 scripts/check_local.sh

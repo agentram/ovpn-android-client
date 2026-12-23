@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- Rewrite the README and the documentation for new users: how to get the app and connect, a user guide, troubleshooting, privacy and a build guide, with current screenshots. The guide from `apps/android/README.md` is now in `docs/`. The privacy policy names every address that the app checks and the contents of a diagnostic report. The app itself does not change.
+- Release the source code under the Apache License 2.0, the same as OVPN Core, in place of the non-commercial license. Third-party components keep their own licenses.
+- The APK carries the license notices of the software compiled into the app (`assets/licenses/third-party.txt`).
+
 ## 0.5.0
 
 - The home screen shows the flag of the country the VPN connects to in place of the globe, when the profile name starts with one, as Core 1.21.0 publishes it. TalkBack reads the country in words. Names without a flag look as before.

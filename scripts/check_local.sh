@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the checks of the Quality and Android workflows locally.
-# Requires JDK 17, the Android SDK packages from apps/android/README.md,
+# Requires JDK 17, the Android SDK packages from docs/build.md,
 # Go, Python 3.12+, actionlint and gitleaks. Set ANDROID_SERIAL to a
 # disposable, rootable emulator to also run the VPN journeys.
 set -euo pipefail

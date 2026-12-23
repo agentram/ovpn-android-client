@@ -1,4 +1,6 @@
-# O Tunnel release
+# Google Play release
+
+A checklist for maintainers. The app has not been published yet.
 
 O Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN endpoint. The app supports VLESS TCP/TLS and TCP/REALITY with Vision, and XHTTP with VLESS Encryption. [Google Play's VPN policy](https://support.google.com/googleplay/android-developer/answer/12564964?hl=en) expects traffic to the VPN endpoint to be encrypted; give reviewers a profile that uses one of these transports.
 
@@ -10,7 +12,7 @@ Activate with a setup code and a QR image. Try the camera on a physical phone an
 
 ## Upload bundle
 
-Follow the [build instructions](../apps/android/README.md). Supply the upload keystore and its credentials through `OVPN_ANDROID_KEYSTORE`, `OVPN_ANDROID_STORE_PASSWORD`, `OVPN_ANDROID_KEY_ALIAS` and `OVPN_ANDROID_KEY_PASSWORD`. Build with `./gradlew :app:bundleRelease` and verify the resulting AAB with `jarsigner -verify`. Increase Android's `versionCode` for each upload. The ordinary development build produces an unsigned AAB.
+Follow the [build instructions](build.md). Supply the upload keystore and its credentials through `OVPN_ANDROID_KEYSTORE`, `OVPN_ANDROID_STORE_PASSWORD`, `OVPN_ANDROID_KEY_ALIAS` and `OVPN_ANDROID_KEY_PASSWORD`. Build with `./gradlew :app:bundleRelease` and verify the resulting AAB with `jarsigner -verify`. Increase Android's `versionCode` for each upload. The ordinary development build produces an unsigned AAB.
 
 Run the [16 KiB checks](https://developer.android.com/guide/practices/page-sizes) on the APK and use `bundletool dump config --bundle=<aab>` to confirm `PAGE_ALIGNMENT_16K`. Check the current [Play target SDK requirement](https://developer.android.com/google/play/requirements/target-sdk) before uploading.
 

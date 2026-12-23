@@ -48,13 +48,11 @@ go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 gomobile bind -target=android/arm64,android/amd64 -androidapi 29 \
     -javapkg io.github.agentram.ovpn -trimpath -ldflags="-s -w -checklinkname=0" \
     -o "$work/androidbridge.aar" ./mobile/androidbridge
-xray_dir="$(go list -m -f '{{.Dir}}' github.com/xtls/xray-core)"
 mkdir -p "$work/assets/licenses" "$android_dir/app/libs"
 cp LICENSE "$work/assets/licenses/OVPN.txt"
-cp "$xray_dir/LICENSE" "$work/assets/licenses/Xray-core.txt"
-go list -m -f '{{.Path}} {{.Version}}' github.com/xtls/xray-core > "$work/assets/licenses/Xray-core-version.txt"
-cp "$(go list -m -f '{{.Dir}}' gvisor.dev/gvisor)/LICENSE" "$work/assets/licenses/gVisor.txt"
-printf '%s, with the changes in mobile/androidbridge/patches\n' \
-    "$(go list -m -f '{{.Path}} {{.Version}}' gvisor.dev/gvisor)" > "$work/assets/licenses/gVisor-version.txt"
+GOOS=android GOARCH=arm64 CGO_ENABLED=1 python3 "$android_dir/third_party_notices.py" \
+    --also "gvisor.dev/gvisor has the changes in mobile/androidbridge/patches" \
+    --also "AndroidX, Jetpack Compose, Kotlin, OkHttp, Okio, ZXing and ZXing Android Embedded: Apache-2.0" \
+    --out "$work/assets/licenses/third-party.txt" ./mobile/androidbridge
 "$JAVA_HOME/bin/jar" uf "$work/androidbridge.aar" -C "$work" assets
 mv "$work/androidbridge.aar" "$android_dir/app/libs/androidbridge.aar"

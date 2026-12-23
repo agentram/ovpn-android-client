@@ -1,0 +1,76 @@
+# User guide
+
+- [Add access](#add-access)
+- [Connect and disconnect](#connect-and-disconnect)
+- [Change the profile](#change-the-profile)
+- [End date and traffic](#end-date-and-traffic)
+- [Manage access](#manage-access)
+- [Settings](#settings)
+- [Something not working?](#something-not-working)
+
+## Add access
+
+You get access from the person who runs the VPN server. It can be:
+
+| What you have | What to do | What it is |
+| --- | --- | --- |
+| QR code | **Scan QR code**, then **Use camera** or **Choose image** for a picture saved on this phone | Any of the kinds below |
+| Setup code | **Enter code** | Works once, for one phone, for 30 minutes |
+| Subscription link, `https://…` | **Enter code** | Keeps your list of servers up to date |
+| Single profile, `vless://…` | **Enter code** | One connection that does not update by itself |
+
+The app shows how many profiles it found. Select **Save** to keep them.
+
+Treat a code or link like a password: anyone who has it can use your access.
+
+## Connect and disconnect
+
+Press the large button. The first time, Android asks to allow the VPN. This permission is needed to send the phone's traffic through the server.
+
+| Status | Meaning |
+| --- | --- |
+| **VPN is on** | A test page opened through the VPN |
+| **Sites do not open** | The VPN is on, but the test page did not open |
+| **Reconnecting…** | The network changed or the connection was lost. Your traffic does not go around the VPN. |
+| **Could not connect** | The VPN is off and your regular internet works |
+
+Connecting takes up to 25 seconds. While the VPN is on, the app repeats the test every minute.
+
+## Change the profile
+
+A profile is one way to connect: a server and a connection method. The line under the button shows the current one, with the flag of its country when the server gives it.
+
+Select another profile under the line, or **Change profile** for the full list. If the VPN is on, it switches without turning off.
+
+If a profile does not work, the app names the reason and offers another with **Try**. It never switches by itself.
+
+A profile with an open lock and the words **Not encrypted** does not hide the sites you open from your network. Use it only if the others do not work.
+
+## End date and traffic
+
+With a subscription, the home screen warns you 7 days before your access ends and when 80% of the traffic is used. To extend access, ask the person who gave it to you. You do not need a new code.
+
+## Manage access
+
+Open **Settings → Manage access** to:
+
+- Add another code, link or QR code.
+- Select **Update list** to get new servers now. The app also does this by itself: when you open it and about every 6 hours.
+- **Remove** a subscription or a profile from this phone.
+
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| **Appearance** | Dark, light or the same as the phone |
+| **Language** | English, Russian, Chinese or the same as the phone |
+| **Connection mode** | Keep **IPv4 and IPv6**. Choose **IPv4 compatibility** if some sites do not open and your server has no IPv6. The VPN reconnects when you change it. |
+| **About** | Versions of the app and of Xray |
+
+## Something not working?
+
+Select **Something not working?** on the home screen, then **Collect diagnostic report**. The app checks the connection and records for a minute. Open the sites that do not work, come back, and select **Share diagnostic report**.
+
+Nothing is sent until you share it. The report has no codes, keys or server addresses, but it **does have the names of the sites you opened** during that minute. Send it only to the person who helps you, not to a public issue.
+
+See also [troubleshooting](troubleshooting.md).
