@@ -73,7 +73,7 @@ preserve app data, use a consistent signer.
 
 | Input | Where it belongs |
 | --- | --- |
-| `OVPN_ANDROID_VERSION_CODE` | GitHub Actions variable. Defaults to 4 for development. Advance it for each store upload. |
+| `OVPN_ANDROID_VERSION_CODE` | GitHub Actions variable. A development build has a default. Give every published APK or bundle a higher value than the one before. |
 | Signing material (Android upload keystore and passwords) | Environment Secrets for a trusted, signed release job. Import into temporary storage and clean up after signing. |
 | Private endpoints, VPN keys, activation codes, and device receipts | Server-side or provisioned to the intended user at runtime. Keep them out of build inputs, app bundles, logs, and fixtures. |
 
