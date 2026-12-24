@@ -84,7 +84,13 @@ caches. Upload only the resulting package. The development APK uses the separate
 application ID.
 The production package keeps its original ID and encrypted storage.
 
-The manual **Sign Android distribution** workflow runs on `main` in the
+The APK in GitHub Releases is built from the commit of its tag and signed on the
+maintainer's computer; the signing key is not on GitHub. The release has the APK,
+`SHA256SUMS.txt` and the fingerprint of the certificate. Every release needs a
+higher `OVPN_ANDROID_VERSION_CODE` and the same key: Android refuses an update
+signed with another one.
+
+The manual **Sign Android distribution** workflow is for a key kept on GitHub. It runs on `main` in the
 `release` environment. Supply the original distribution keystore via
 `OVPN_ANDROID_KEYSTORE_B64` and the store password, key alias and key password
 as separate Environment Secrets. Set `OVPN_ANDROID_SIGNER_SHA256` to the public

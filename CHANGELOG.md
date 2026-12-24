@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+
+- This is the first release with a signed APK that you can download and install. The application is the same as 0.5.3.
+- The README offers the APK first, and the guide shows how to check it.
+
 ## 0.5.3
 
 - REALITY links and subscriptions from OVPN Core 1.22.0 and later work. They carry a new parameter, `support-x25519mlkem768`, and earlier versions of the app reject them as unsupported.
