@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xtls/xray-core/app/proxyman"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf"
@@ -29,6 +30,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/vless/inbound"
 	vless "github.com/xtls/xray-core/proxy/vless/outbound"
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
+	"github.com/xtls/xray-core/transport/internet/tls"
 
 	"ovpn/internal/model"
 	"ovpn/internal/xraycfg"
@@ -299,6 +301,19 @@ func TestPublicServersWorkWithEveryProfile(t *testing.T) {
 			}
 			if got := message.(*vless.Config).Vnext.Address.AsAddress().String(); got != "203.0.113.10" {
 				t.Fatalf("engine connects to %s", got)
+			}
+			if name == model.TransportProfileTLSSelfSNIWeb {
+				sender, err := config.Outbound[0].SenderSettings.GetInstance()
+				if err != nil {
+					t.Fatal(err)
+				}
+				security, err := sender.(*proxyman.SenderConfig).StreamSettings.GetEffectiveSecuritySettings()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !security.(*tls.Config).UseSystemCa {
+					t.Fatal("the engine does not use the certificates of the system")
+				}
 			}
 			startEngine(t, config, nil).Close()
 		})

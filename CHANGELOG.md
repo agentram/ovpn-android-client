@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.4
+
+- This is the first release with a signed APK that you can download and install.
+- The app checks the certificate of a TLS server against the system certificates of the phone, as in 0.5.2. The engine in 0.5.3 used only its own list, so a server with a private certificate stopped connecting.
+- A diagnostic report of a phone with a new REALITY link is complete again. In 0.5.3 the app took the value of the new parameter for a secret and removed every "true" from the report.
+- The README offers the APK first, and the guide shows how to check it.
+
 ## 0.5.3
 
 - REALITY links and subscriptions from OVPN Core 1.22.0 and later work. They carry a new parameter, `support-x25519mlkem768`, and earlier versions of the app reject them as unsupported.

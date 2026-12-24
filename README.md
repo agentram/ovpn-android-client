@@ -29,29 +29,21 @@
 *The screenshots show demo servers.*
 
 > [!TIP]
-> **Got a QR code and want to connect today?** O Tunnel is not in Google Play yet. If your code or link starts with `vless://`, use a VPN app that supports VLESS: the [client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md#en-section-5) shows which one and how. A code that starts with `OT1:` works only in O Tunnel: ask the person who sent it for a `vless://` link.
+> **Got a QR code and want to connect today?** [Install O Tunnel](#install-the-app) and scan the code. A link that starts with `vless://` also works in other VPN apps that support VLESS: see the [client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md#en-section-5).
 
-Version **0.5.3**. [Build the app](#build-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
+Version **0.5.4**. [Install the app](#install-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
 
 ## What you need
 
 - A phone with Android 10 or later.
 - Access to a VPN server: a QR code, a setup code or a link. O Tunnel does not sell or include VPN servers. Ask the person who runs your server, or [set up your own](https://github.com/agentram/ovpn).
 
-## Build the app
+## Install the app
 
-O Tunnel is not in Google Play yet, and there is no signed public APK. You can [build it from source](docs/build.md):
+1. On the phone, download [`o-tunnel-android.apk`](https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk).
+2. Open the file. Android asks to allow installation from your browser or file manager: allow it and select **Install**.
 
-```sh
-git clone https://github.com/agentram/ovpn-android-client.git
-cd ovpn-android-client
-python3 scripts/prepare_core.py
-cd .build/core/apps/android
-./build-core.sh
-./gradlew :app:assembleDebug
-```
-
-The APK is `app/build/outputs/apk/debug/app-debug.apk`. The [build guide](docs/build.md) lists the tools you need first.
+O Tunnel is not in Google Play yet. New versions appear in [Releases](https://github.com/agentram/ovpn-android-client/releases): install the new APK over the old one, and your access stays. To check the file first, see [check the APK](docs/guide.md#check-the-apk). You can also [build the app from source](docs/build.md).
 
 ## Connect
 
@@ -85,7 +77,7 @@ flowchart LR
 
 - [OVPN Core](https://github.com/agentram/ovpn): the server software and its command line.
 - [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): a desktop app to manage servers and share access.
-- [O Tunnel for iOS](https://github.com/agentram/ovpn-ios-client): the same app for iPhone.
+- O Tunnel for iOS: the same app for iPhone. It is not published yet.
 
 ## Help
 

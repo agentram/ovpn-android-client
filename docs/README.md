@@ -2,7 +2,7 @@
 
 ## For users
 
-- [Build the app](../README.md#build-the-app) and [connect](../README.md#connect)
+- [Install the app](../README.md#install-the-app) and [connect](../README.md#connect)
 - [User guide](guide.md): access, profiles, subscriptions and settings
 - [Troubleshooting](troubleshooting.md)
 - [Privacy](privacy.md)
