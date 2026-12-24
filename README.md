@@ -31,7 +31,7 @@
 > [!TIP]
 > **Got a QR code and want to connect today?** O Tunnel is not in Google Play yet. If your code or link starts with `vless://`, use [v2rayNG or Hiddify](https://github.com/agentram/ovpn/blob/main/docs/clients.md#en-section-5). A code that starts with `OT1:` works only in O Tunnel: ask the person who sent it for a `vless://` link.
 
-Version **0.5.1**. [Build the app](#build-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
+Version **0.5.2**. [Build the app](#build-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
 
 ## What you need
 

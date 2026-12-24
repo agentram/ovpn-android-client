@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Update the libraries and build tools: Activity 1.13.1, Lifecycle 2.11.1, Gradle 9.9.4, the Go mobile bindings and the vulnerability scanners. The app embeds the same Core.
+
 ## 0.5.1
 
 - Rewrite the README and the documentation for new users: how to get the app and connect, a user guide, troubleshooting, privacy and a build guide, with current screenshots. The guide from `apps/android/README.md` is now in `docs/`. The privacy policy names every address that the app checks and the contents of a diagnostic report. The app itself does not change.

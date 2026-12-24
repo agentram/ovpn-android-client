@@ -22,7 +22,7 @@ cd "$work/core"
 export GOBIN="$work/tools"
 export PATH="$GOBIN:$JAVA_HOME/bin:$PATH"
 if [[ "${1:-}" == "--audit-only" ]]; then
-    go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+    go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
     # The patched Xray and gVisor copies are local replacements that the
     # vulnerability database cannot match. Check every pinned module first;
     # a module scan needs one package at the module root.

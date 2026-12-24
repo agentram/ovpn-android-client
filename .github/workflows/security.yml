@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      TRIVY_VERSION: v0.75.0
+      TRIVY_VERSION: v0.77.0
     steps:
       - name: Checkout
         # actions/checkout v7.0.1
