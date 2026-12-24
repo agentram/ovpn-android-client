@@ -11,13 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xtls/xray-core/app/proxyman"
 	xctx "github.com/xtls/xray-core/common/ctx"
 	"github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
-	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/common/session"
-	"github.com/xtls/xray-core/features/outbound"
 
 	"ovpn/internal/model"
 )
@@ -287,26 +284,5 @@ func TestConnectionErrorCodes(t *testing.T) {
 		if got := connectionError(text); got != want {
 			t.Errorf("%q = %s, want %s", text, got, want)
 		}
-	}
-}
-
-type senderOnly struct {
-	outbound.Handler
-	settings *serial.TypedMessage
-}
-
-func (h senderOnly) SenderSettings() *serial.TypedMessage { return h.settings }
-
-func TestMultiplexedOutboundIsNotObserved(t *testing.T) {
-	if muxEnabled(senderOnly{}) {
-		t.Error("handler without sender settings reported as multiplexed")
-	}
-	plain := serial.ToTypedMessage(&proxyman.SenderConfig{})
-	if muxEnabled(senderOnly{settings: plain}) {
-		t.Error("plain sender reported as multiplexed")
-	}
-	mux := serial.ToTypedMessage(&proxyman.SenderConfig{MultiplexSettings: &proxyman.MultiplexingConfig{Enabled: true}})
-	if !muxEnabled(senderOnly{settings: mux}) {
-		t.Error("multiplexed sender not detected")
 	}
 }

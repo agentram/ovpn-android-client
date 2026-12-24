@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/url"
 	"strconv"
@@ -14,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/xtls/xray-core/infra/conf"
 
 	"ovpn/internal/clientcfg"
 )
@@ -185,6 +185,12 @@ func parseLink(link string) (profile, clientcfg.Config) {
 			if security != "reality" {
 				item.Issue = "unsupported_profile"
 			}
+		case "support-x25519mlkem768":
+			// Core 1.22.0 and later mark REALITY links this way for Mihomo. Xray sends the
+			// post-quantum key by itself, so the mark changes nothing here.
+			if value := q.Get(key); security != "reality" || value != "true" && value != "false" {
+				item.Issue = "unsupported_profile"
+			}
 		default:
 			item.Issue = "unsupported_profile"
 		}
@@ -195,24 +201,39 @@ func parseLink(link string) (profile, clientcfg.Config) {
 		return invalid, clientcfg.Config{}
 	}
 	cfg.Remarks = ""
-	raw, err := cfg.JSON()
-	if err != nil {
-		return invalid, clientcfg.Config{}
-	}
-	var xray conf.Config
-	if err := json.Unmarshal(raw, &xray); err != nil {
-		return invalid, clientcfg.Config{}
-	}
-	if _, err := xray.OutboundConfigs[0].Build(); err != nil {
+	if _, err := buildEngineConfig(cfg, ""); err != nil {
 		return invalid, clientcfg.Config{}
 	}
 	if item.Issue != "" {
 		return item, clientcfg.Config{}
 	}
-	key := sha256.Sum256(raw)
-	item.ID = hex.EncodeToString(key[:])
+	if item.ID, err = profileID(cfg); err != nil {
+		return invalid, clientcfg.Config{}
+	}
 	item.Link = link
 	return item, cfg
+}
+
+// profileID identifies the connection settings of a profile. Apps store it with the
+// saved profiles and the selected one, so it must not follow the format of the engine
+// configuration: it is still taken from the nested form that Core used before 1.22.0.
+func profileID(cfg clientcfg.Config) (string, error) {
+	outbound := maps.Clone(cfg.Outbounds[0])
+	flat := outbound["settings"].(map[string]any)
+	user := map[string]any{"id": flat["id"], "encryption": flat["encryption"]}
+	if flow, ok := flat["flow"]; ok {
+		user["flow"] = flow
+	}
+	outbound["settings"] = map[string]any{"vnext": []any{map[string]any{
+		"address": flat["address"], "port": flat["port"], "users": []any{user},
+	}}}
+	cfg.Outbounds = []map[string]any{outbound}
+	raw, err := cfg.JSON()
+	if err != nil {
+		return "", err
+	}
+	key := sha256.Sum256(raw)
+	return hex.EncodeToString(key[:]), nil
 }
 
 var xhttpModes = map[string]bool{"": true, "auto": true, "packet-up": true, "stream-up": true, "stream-one": true}

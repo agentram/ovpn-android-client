@@ -30,7 +30,7 @@ var (
 // Query keys whose values describe the transport and never carry secrets.
 var safeLinkKeys = map[string]bool{
 	"type": true, "security": true, "flow": true, "fp": true, "mode": true,
-	"headerType": true, "alpn": true,
+	"headerType": true, "alpn": true, "support-x25519mlkem768": true,
 }
 
 // newRedactor collects the credentials of a profile link plus extra values,

@@ -4,13 +4,10 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
-
-	"gvisor.dev/gvisor/pkg/buffer"
-	"gvisor.dev/gvisor/pkg/tcpip"
-	"gvisor.dev/gvisor/pkg/tcpip/stack"
 )
 
 func traceTestPacket(up bool, clientPort uint16, protocol, flags byte, payload string) []byte {
@@ -51,30 +48,26 @@ func TestTrafficTraceDistinguishesResponseAndEarlyClosure(t *testing.T) {
 	deliver := func(up bool, port uint16, protocol, flags byte, payload string, accepted bool) {
 		t.Helper()
 		want := traceTestPacket(up, port, protocol, flags, payload)
-		packet := stack.NewPacketBuffer(stack.PacketBufferOptions{Payload: buffer.MakeWithData(bytes.Clone(want))})
+		packet := bytes.Clone(want)
 		if up {
 			tap.read(packet)
-			got := bytes.Join(packet.AsSlices(), nil)
-			packet.DecRef()
-			if !bytes.Equal(got, want) {
+			if !bytes.Equal(packet, want) {
 				t.Fatal("incoming packet was changed")
 			}
 			return
 		}
-		var batch stack.PacketBufferList
-		batch.PushBack(packet)
-		count, err := tap.write(batch, func(received stack.PacketBufferList) (int, tcpip.Error) {
-			defer received.DecRef()
-			if len(received.AsSlice()) != 1 || !bytes.Equal(bytes.Join(received.AsSlice()[0].AsSlices(), nil), want) {
-				t.Fatal("outgoing packet was changed")
-			}
+		// The engine passes the headers and the payload as two parts.
+		split := len(packet) - len(payload)
+		refused, sent := errors.New("refused"), 0
+		err := tap.write(packet[:split], packet[split:], func() error {
+			sent++
 			if !accepted {
-				return 0, &tcpip.ErrAborted{}
+				return refused
 			}
-			return 1, nil
+			return nil
 		})
-		if accepted != (count == 1 && err == nil) {
-			t.Fatal("writer result was changed")
+		if sent != 1 || !bytes.Equal(packet, want) || accepted != (err == nil) {
+			t.Fatal("outgoing packet or the result of writing it was changed")
 		}
 	}
 	for _, port := range []uint16{50001, 50002, 50003} {

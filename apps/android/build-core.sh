@@ -23,8 +23,8 @@ export GOBIN="$work/tools"
 export PATH="$GOBIN:$JAVA_HOME/bin:$PATH"
 if [[ "${1:-}" == "--audit-only" ]]; then
     go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-    # The patched Xray and gVisor copies are local replacements that the
-    # vulnerability database cannot match. Check every pinned module first;
+    # The patched Xray copy is a local replacement that the vulnerability
+    # database cannot match. Check every pinned module first;
     # a module scan needs one package at the module root.
     mkdir "$work/modules"
     cp go.mod go.sum "$work/modules/"
@@ -51,7 +51,7 @@ gomobile bind -target=android/arm64,android/amd64 -androidapi 29 \
 mkdir -p "$work/assets/licenses" "$android_dir/app/libs"
 cp LICENSE "$work/assets/licenses/OVPN.txt"
 GOOS=android GOARCH=arm64 CGO_ENABLED=1 python3 "$android_dir/third_party_notices.py" \
-    --also "gvisor.dev/gvisor has the changes in mobile/androidbridge/patches" \
+    --also "github.com/xtls/xray-core has the change in mobile/androidbridge/patches" \
     --also "AndroidX, Jetpack Compose, Kotlin, OkHttp, Okio, ZXing and ZXing Android Embedded: Apache-2.0" \
     --out "$work/assets/licenses/third-party.txt" ./mobile/androidbridge
 "$JAVA_HOME/bin/jar" uf "$work/androidbridge.aar" -C "$work" assets

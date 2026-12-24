@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- REALITY links and subscriptions from OVPN Core 1.22.0 and later work. They carry a new parameter, `support-x25519mlkem768`, and earlier versions of the app reject them as unsupported.
+- Build with OVPN Core 1.23.0 (`77384be`) and Xray 26.12.22. A server on this Xray refuses apps with an engine older than 26.3.27. Saved profiles and the selected one stay as they are.
+- The engine has its own network stack, so the app no longer contains gVisor and patches only the packet counter of the traffic recording.
+- The README names no apps of other projects; the client guide of OVPN Core shows how to connect without O Tunnel.
+
 ## 0.5.2
 
 - Update the libraries and build tools: Activity 1.13.1, Lifecycle 2.11.1, Gradle 9.9.4, the Go mobile bindings and the vulnerability scanners. The app embeds the same Core.

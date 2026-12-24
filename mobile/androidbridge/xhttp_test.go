@@ -27,7 +27,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/dokodemo"
 	_ "github.com/xtls/xray-core/proxy/freedom"
 	_ "github.com/xtls/xray-core/proxy/vless/inbound"
-	_ "github.com/xtls/xray-core/proxy/vless/outbound"
+	vless "github.com/xtls/xray-core/proxy/vless/outbound"
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 
 	"ovpn/internal/model"
@@ -91,15 +91,15 @@ func TestXHTTPThroughProtectedDialer(t *testing.T) {
 					"streamSettings": map[string]any{"network": "xhttp", "security": "none",
 						"xhttpSettings": map[string]any{"path": "/", "mode": "auto"}},
 				}},
-				// Freedom refuses private destinations unless a final rule allows them.
+				// Freedom refuses private destinations unless a firewall rule allows them.
 				"outbounds": []any{map[string]any{"protocol": "freedom", "settings": map[string]any{
-					"finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.1"}}},
+					"firewall": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.1"}}},
 				}}},
 			})
 			defer server.Close()
 
 			link := xraycfg.BuildVLESSLink(xraycfg.LinkInput{
-				Profile: tc.profile, Address: "vpn.example.test", Port: serverPort, UUID: xhttpTestID,
+				Profile: tc.profile, Address: "vpn.example.com", Port: serverPort, UUID: xhttpTestID,
 				Encryption: tc.encryption, Flow: tc.flow, Label: tc.name,
 			})
 			item, cfg := parseLink(link)
@@ -107,22 +107,15 @@ func TestXHTTPThroughProtectedDialer(t *testing.T) {
 				t.Fatalf("profile rejected: %s", item.Issue)
 			}
 			configureRuntimeOutbound(cfg, net.IPv4(127, 0, 0, 1), true)
-			raw, err := cfg.JSON()
+			localPort := freePort(t)
+			config, err := buildEngineConfig(cfg, fmt.Sprintf(`[{"listen":"127.0.0.1","port":%d,"protocol":"dokodemo-door",
+				"settings":{"address":"127.0.0.1","port":%d,"network":"tcp"}}]`, localPort, sitePort))
 			if err != nil {
 				t.Fatal(err)
 			}
-			var clientConfig map[string]any
-			if err := json.Unmarshal(raw, &clientConfig); err != nil {
-				t.Fatal(err)
-			}
-			localPort := freePort(t)
-			clientConfig["inbounds"] = []any{map[string]any{
-				"listen": "127.0.0.1", "port": localPort, "protocol": "dokodemo-door",
-				"settings": map[string]any{"address": "127.0.0.1", "port": sitePort, "network": "tcp"},
-			}}
 			diag := newDiagnostics(time.Now)
 			diag.beginSession(link, net.IPv4(127, 0, 0, 1))
-			client := startXrayWith(t, clientConfig, func(instance *core.Instance) {
+			client := startEngine(t, config, func(instance *core.Instance) {
 				if !observeOutbound(instance, diag) {
 					t.Fatal("VPN outbound was not observed")
 				}
@@ -189,7 +182,19 @@ func (*engineDialer) DestIpAddress() xnet.IP { return nil }
 
 func startXray(t *testing.T, config map[string]any) *core.Instance {
 	t.Helper()
-	return startXrayWith(t, config, nil)
+	raw, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed conf.Config
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	built, err := parsed.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return startEngine(t, built, nil)
 }
 
 // assertObservedSite checks that the observed outbound accounted for the page
@@ -217,21 +222,9 @@ func assertObservedSite(t *testing.T, diag *diagnostics, port int) {
 	}
 }
 
-func startXrayWith(t *testing.T, config map[string]any, prepare func(*core.Instance)) *core.Instance {
+func startEngine(t *testing.T, config *core.Config, prepare func(*core.Instance)) *core.Instance {
 	t.Helper()
-	raw, err := json.Marshal(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var parsed conf.Config
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		t.Fatal(err)
-	}
-	built, err := parsed.Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	instance, err := core.New(built)
+	instance, err := core.New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,4 +262,52 @@ func vlessEncryptionPair(t *testing.T) (string, string) {
 	enc := base64.RawURLEncoding.EncodeToString
 	return "mlkem768x25519plus.native.0rtt." + enc(key.EncapsulationKey().Bytes()),
 		"mlkem768x25519plus.native.600s." + enc(seed)
+}
+
+// Xray itself refuses plain VLESS for a public server, and treats example.test as private.
+func TestPublicServersWorkWithEveryProfile(t *testing.T) {
+	encryption, _ := vlessEncryptionPair(t)
+	links := map[string]string{}
+	for _, in := range []xraycfg.LinkInput{
+		{Profile: model.TransportProfileTLSSelfSNIWeb},
+		{Profile: model.TransportProfileRealityTCPVision},
+		{Profile: model.TransportProfilePlainXHTTP},
+		{Profile: model.TransportProfileVLESSEncXHTTP, Encryption: encryption, Flow: "xtls-rprx-vision"},
+	} {
+		in.Address, in.ServerName, in.UUID, in.Fingerprint = "vpn.example.com", "sni.example.com", xhttpTestID, "chrome"
+		in.ShortID = "ab0123456789abcd"
+		in.Password = base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdefghijklmnopqrstuv"))
+		links[in.Profile] = xraycfg.BuildVLESSLink(in)
+	}
+	for name, link := range links {
+		t.Run(name, func(t *testing.T) {
+			item, cfg := parseLink(link)
+			if item.Issue != "" {
+				t.Fatalf("profile rejected: %s", item.Issue)
+			}
+			if literal, _ := parseLink(strings.Replace(link, "vpn.example.com", "203.0.113.10", 1)); literal.Issue != "" {
+				t.Fatalf("server without a domain rejected: %s", literal.Issue)
+			}
+			configureRuntimeOutbound(cfg, net.ParseIP("203.0.113.10"), true)
+			config, err := buildEngineConfig(cfg, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			message, err := config.Outbound[0].ProxySettings.GetInstance()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := message.(*vless.Config).Vnext.Address.AsAddress().String(); got != "203.0.113.10" {
+				t.Fatalf("engine connects to %s", got)
+			}
+			startEngine(t, config, nil).Close()
+		})
+	}
+	var all []string
+	for _, link := range links {
+		all = append(all, link)
+	}
+	if got := inspect(strings.Join(all, "\n")); got.Issue != "" || len(got.Profiles) != len(links) {
+		t.Fatalf("subscription: issue %q, %d profiles", got.Issue, len(got.Profiles))
+	}
 }

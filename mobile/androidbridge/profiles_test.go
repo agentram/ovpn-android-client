@@ -89,7 +89,7 @@ func TestRuntimeVisionUDP443DoesNotChangeImportedProfiles(t *testing.T) {
 			if imported.Issue != "" || imported.ID == "" {
 				t.Fatal("fixture could not be imported")
 			}
-			remote := cfg.Outbounds[0]["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)
+			remote := cfg.Outbounds[0]["settings"].(map[string]any)
 			expectedPort := remote["port"].(int)
 			if port := configureRuntimeOutbound(cfg, net.ParseIP("192.0.2.1"), test.android); port != expectedPort {
 				t.Fatalf("wrong outbound port: %d", port)
@@ -105,13 +105,46 @@ func TestRuntimeVisionUDP443DoesNotChangeImportedProfiles(t *testing.T) {
 			if _, err := parsed.OutboundConfigs[0].Build(); err != nil {
 				t.Fatal("pinned Xray rejected the runtime outbound")
 			}
-			user := remote["users"].([]any)[0].(map[string]any)
-			if got, _ := user["flow"].(string); got != test.want {
+			if got, _ := remote["flow"].(string); got != test.want {
 				t.Fatalf("runtime flow = %q, want %q", got, test.want)
 			}
 			if again, _ := parseLink(link); again != imported || strings.Contains(imported.Link, "-udp443") {
 				t.Fatal("runtime flow leaked into the profile or its identity")
 			}
 		})
+	}
+}
+
+// Saved profiles and the selected one are found by these IDs. The values come from the
+// bridge on Core 1.18.2; an update of the app must not change them.
+func TestProfileIDsSurviveUpdates(t *testing.T) {
+	const marked = "&support-x25519mlkem768=true"
+	reality := fixtureLink(model.TransportProfileRealityTCPVision)
+	if !strings.Contains(reality, marked) {
+		t.Fatal("Core no longer marks REALITY links; drop the parameter from this test")
+	}
+	encrypted := xraycfg.BuildVLESSLink(xraycfg.LinkInput{
+		Profile: model.TransportProfileVLESSEncXHTTP, Address: "vpn.example.com", UUID: xhttpTestID, Flow: "xtls-rprx-vision",
+		Encryption: "mlkem768x25519plus.native.0rtt." + base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdefghijklmnopqrstuv")),
+	})
+	for _, test := range []struct{ name, link, want string }{
+		{"TLS", fixtureLink(model.TransportProfileTLSSelfSNIWeb), "998c92f270b926f11f4c0c642036cbb6a7c836aa53c8128720364e430b95e5b9"},
+		{"REALITY", reality, "71ce602641588dd53c3d85c0e1be5b88b7d0c6217fb86c285f8e317bec1dc240"},
+		{"REALITY link from before Core 1.22.0", strings.Replace(reality, marked, "", 1), "71ce602641588dd53c3d85c0e1be5b88b7d0c6217fb86c285f8e317bec1dc240"},
+		{"plain XHTTP", fixtureLink(model.TransportProfilePlainXHTTP), "b98463e1ab14fb5f051c238034288a7b659bd706c332a25754ac10b33b2042b7"},
+		{"XHTTP with VLESS Encryption", encrypted, "5ff7fa12669ed6e1efb64cd1ac7c993dbe100659614a610205510c5ee7e735ef"},
+	} {
+		if item, _ := parseLink(test.link); item.Issue != "" || item.ID != test.want {
+			t.Errorf("%s: issue %q, ID %s, want %s", test.name, item.Issue, item.ID, test.want)
+		}
+	}
+	for name, link := range map[string]string{
+		"unknown value":  strings.Replace(reality, marked, "&support-x25519mlkem768=maybe", 1),
+		"not REALITY":    strings.Replace(fixtureLink(model.TransportProfileTLSSelfSNIWeb), "#", marked+"#", 1),
+		"unknown option": strings.Replace(reality, "#", "&allowInsecure=1#", 1),
+	} {
+		if item, _ := parseLink(link); item.Issue != "unsupported_profile" || item.Link != "" {
+			t.Errorf("%s accepted: %+v", name, item)
+		}
 	}
 }

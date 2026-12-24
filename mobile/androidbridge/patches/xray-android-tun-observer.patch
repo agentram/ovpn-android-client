@@ -1,61 +1,42 @@
 --- a/proxy/tun/tun_android.go
 +++ b/proxy/tun/tun_android.go
-@@ -8,0 +9 @@
+@@ -8,0 +9 @@ import (
 +	"sync/atomic"
-@@ -12,0 +14 @@
-+	"gvisor.dev/gvisor/pkg/tcpip"
-@@ -13,0 +16 @@
-+	"gvisor.dev/gvisor/pkg/tcpip/link/nested"
-@@ -18,2 +21,3 @@
--	tunFd   int
+@@ -17 +18,2 @@ type AndroidTun struct {
 -	options *Config
-+	tunFd    int
 +	options  *Config
-+	endpoint stack.LinkEndpoint
-@@ -45,0 +50,2 @@
-+// Close releases what the packet endpoint opened. The stack has stopped reading
-+// by now; the TUN descriptor itself stays with its owner.
-@@ -46,0 +53,4 @@
-+	if t.endpoint != nil {
-+		t.endpoint.Close()
-+		t.endpoint = nil
-+	}
-@@ -74 +84 @@
--	return fdbased.New(&fdbased.Options{
-+	endpoint, err := fdbased.New(&fdbased.Options{
-@@ -78,0 +89,35 @@
-+	if err == nil {
-+		t.endpoint = endpoint
-+	}
-+	observer := androidTunObserver.Load()
-+	if err != nil || observer == nil {
-+		return endpoint, err
-+	}
-+	wrapper := &observedAndroidEndpoint{observer: observer}
-+	wrapper.Init(endpoint, wrapper)
-+	return wrapper, nil
-+}
++	observer *AndroidTunObserver
+@@ -41,2 +43,3 @@ func NewTun(options *Config) (Tun, error) {
+-		fdTun:   newFdTun(fd, 0),
+-		options: options,
++		fdTun:    newFdTun(fd, 0),
++		options:  options,
++		observer: androidTunObserver.Load(),
+@@ -93,0 +97,27 @@ func findOutboundInterface(tunIndex int, fixedName string) (*net.Interface, erro
 +
-+// AndroidTunObserver wraps packet delivery without reading the TUN descriptor.
++// AndroidTunObserver sees every packet without reading the TUN descriptor.
++// It must not keep or change the bytes.
 +type AndroidTunObserver struct {
-+	Read  func(*stack.PacketBuffer)
-+	Write func(stack.PacketBufferList, func(stack.PacketBufferList) (int, tcpip.Error)) (int, tcpip.Error)
++	Read  func(packet []byte)
++	Write func(header, payload []byte, send func() error) error
 +}
 +
 +var androidTunObserver atomic.Pointer[AndroidTunObserver]
 +
-+// SetAndroidTunObserver controls which observer new Android endpoints capture.
++// SetAndroidTunObserver controls which observer a new Android TUN captures.
 +func SetAndroidTunObserver(observer *AndroidTunObserver) { androidTunObserver.Store(observer) }
 +
-+type observedAndroidEndpoint struct {
-+	nested.Endpoint
-+	observer *AndroidTunObserver
++func (t *AndroidTun) ReadPacket(b []byte) ([]byte, error) {
++	packet, err := t.fdTun.ReadPacket(b)
++	if err == nil && t.observer != nil {
++		t.observer.Read(packet)
++	}
++	return packet, err
 +}
 +
-+func (e *observedAndroidEndpoint) DeliverNetworkPacket(protocol tcpip.NetworkProtocolNumber, pkt *stack.PacketBuffer) {
-+	e.observer.Read(pkt)
-+	e.Endpoint.DeliverNetworkPacket(protocol, pkt)
++func (t *AndroidTun) WritePacket(header, payload []byte) error {
++	if t.observer == nil {
++		return t.fdTun.WritePacket(header, payload)
++	}
++	return t.observer.Write(header, payload, func() error { return t.fdTun.WritePacket(header, payload) })
 +}
-+
-+func (e *observedAndroidEndpoint) WritePackets(packets stack.PacketBufferList) (int, tcpip.Error) {
-+	return e.observer.Write(packets, e.Endpoint.WritePackets)

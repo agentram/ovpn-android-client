@@ -4,7 +4,6 @@ package androidbridge
 
 import (
 	"context"
-	"encoding/json"
 	"net"
 	"os"
 	"runtime"
@@ -16,7 +15,6 @@ import (
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/platform"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/infra/conf"
 	"github.com/xtls/xray-core/transport/internet"
 	"golang.org/x/sys/unix"
 
@@ -26,8 +24,8 @@ import (
 	_ "github.com/xtls/xray-core/app/proxyman/outbound"
 	_ "github.com/xtls/xray-core/proxy/tun"
 	_ "github.com/xtls/xray-core/proxy/vless/outbound"
+	_ "github.com/xtls/xray-core/transport/internet/raw"
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
-	_ "github.com/xtls/xray-core/transport/internet/tcp"
 )
 
 var (
@@ -66,18 +64,7 @@ func Start(link, endpointIP string, fd int32, protector SocketProtector) (code s
 	}
 
 	port := configureRuntimeOutbound(cfg, ip, runtime.GOOS == "android")
-	raw, err := cfg.JSON()
-	if err != nil {
-		return "engine_config"
-	}
-	var parsed conf.Config
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "engine_config"
-	}
-	if err := json.Unmarshal([]byte(tunInboundJSON()), &parsed.InboundConfigs); err != nil {
-		return "engine_config"
-	}
-	config, err := parsed.Build()
+	config, err := buildEngineConfig(cfg, tunInboundJSON())
 	if err != nil {
 		return "engine_config"
 	}

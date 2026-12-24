@@ -9,15 +9,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"gvisor.dev/gvisor/pkg/tcpip"
-	"gvisor.dev/gvisor/pkg/tcpip/stack"
 )
 
 const (
 	traceDuration  = 10 * time.Minute
 	maxTraceFlows  = 12
-	maxTraceBatch  = 64
 	maxTraceErrors = 12
 )
 
@@ -39,7 +35,6 @@ type trafficTrace struct {
 	evictedFlows      uint32
 	limited           bool
 	droppedPackets    uint32
-	uninspectedWrites uint32
 	droppedClosures   uint32
 	droppedDialErrors uint32
 	closures          []traceEvent
@@ -91,7 +86,7 @@ func (t *trafficTrace) active(now time.Time) bool {
 }
 
 // readTraceHeader copies only the fixed header bytes requested by the caller.
-// PacketBuffer may split these bytes across several views.
+// The engine writes a packet as a header and a payload, so the bytes may be split.
 func readTraceHeader(slices [][]byte, offset int, dst []byte) bool {
 	for _, part := range slices {
 		if offset >= len(part) {
@@ -109,13 +104,13 @@ func readTraceHeader(slices [][]byte, offset int, dst []byte) bool {
 
 // classify uses IP and transport headers only. Fragments and IPv6 extension
 // headers are outside this diagnostic's scope. No address is retained.
-func (t *trafficTrace) classify(pkt *stack.PacketBuffer, up bool) (tracePacket, bool) {
+func (t *trafficTrace) classify(slices [][]byte, up bool) (tracePacket, bool) {
 	var result tracePacket
 	result.up = up
-	if pkt.Size() < 20 {
-		return result, false
+	total := 0
+	for _, part := range slices {
+		total += len(part)
 	}
-	slices := pkt.AsSlices()
 	var ip [40]byte
 	if !readTraceHeader(slices, 0, ip[:20]) {
 		return result, false
@@ -143,7 +138,7 @@ func (t *trafficTrace) classify(pkt *stack.PacketBuffer, up bool) (tracePacket, 
 	default:
 		return result, false
 	}
-	if offset < 20 || size < offset || size > pkt.Size() {
+	if offset < 20 || size < offset || size > total {
 		return result, false
 	}
 	var transport [20]byte
@@ -244,47 +239,29 @@ func (t *trafficTrace) record(p tracePacket, now time.Time) {
 	}
 }
 
-func (tap *traceTap) read(pkt *stack.PacketBuffer) {
+func (tap *traceTap) read(packet []byte) {
 	if t := tap.session.Load(); t != nil {
 		now := time.Now()
 		if t.active(now) {
-			if info, ok := t.classify(pkt, true); ok {
+			if info, ok := t.classify([][]byte{packet}, true); ok {
 				t.record(info, now)
 			}
 		}
 	}
 }
 
-func (tap *traceTap) write(packets stack.PacketBufferList, send func(stack.PacketBufferList) (int, tcpip.Error)) (int, tcpip.Error) {
+// write counts a packet only after the TUN has accepted it.
+func (tap *traceTap) write(header, payload []byte, send func() error) error {
 	t := tap.session.Load()
 	if t == nil || !t.active(time.Now()) {
-		return send(packets)
+		return send()
 	}
-	// WritePackets takes ownership of its list. Retain only classifications
-	// before delegating and count only the prefix actually accepted afterward.
-	var samples [maxTraceBatch]tracePacket
-	rows := packets.AsSlice()
-	for i, pkt := range rows[:min(len(rows), maxTraceBatch)] {
-		if info, ok := t.classify(pkt, false); ok {
-			samples[i] = info
-		}
+	info, ok := t.classify([][]byte{header, payload}, false)
+	err := send()
+	if ok && err == nil {
+		t.record(info, time.Now())
 	}
-	count, err := send(packets)
-	now := time.Now()
-	for _, sample := range samples[:min(count, len(rows), maxTraceBatch)] {
-		if sample.family != 0 {
-			t.record(sample, now)
-		}
-	}
-	if count > maxTraceBatch {
-		t.mu.Lock()
-		if t.active(now) {
-			t.limited = true
-			t.uninspectedWrites += uint32(count - maxTraceBatch)
-		}
-		t.mu.Unlock()
-	}
-	return count, err
+	return err
 }
 
 var carrierCodes = [dialOutcomeCount]string{"connected", "socket_protection", "timeout", "refused", "io"}
@@ -386,7 +363,6 @@ type traceSummary struct {
 	EvictedFlows      uint32             `json:"evictedFlows"`
 	Truncated         bool               `json:"truncated"`
 	DroppedPackets    uint32             `json:"droppedPackets"`
-	UninspectedWrites uint32             `json:"uninspectedWrites"`
 	DroppedClosures   uint32             `json:"droppedClosures"`
 	DroppedDialErrors uint32             `json:"droppedDialErrors"`
 	Flows             []traceFlowSummary `json:"flows"`
@@ -401,7 +377,7 @@ func (t *trafficTrace) summary() string {
 	r := traceSummary{
 		StartedAt: t.start.UTC(), Observed: t.seen, ObservedIPv4: t.seen - t.seenIPv6, ObservedIPv6: t.seenIPv6,
 		EvictedFlows: t.evictedFlows, Truncated: t.limited || t.evictedFlows != 0 || t.droppedClosures != 0 || t.droppedDialErrors != 0,
-		DroppedPackets: t.droppedPackets, UninspectedWrites: t.uninspectedWrites, DroppedClosures: t.droppedClosures,
+		DroppedPackets: t.droppedPackets, DroppedClosures: t.droppedClosures,
 		DroppedDialErrors: t.droppedDialErrors, Flows: make([]traceFlowSummary, 0, len(t.order)),
 		Closures: append([]traceEvent{}, t.closures...), DialErrors: append([]traceEvent{}, t.dialErrors...),
 		Carrier: make(map[string]uint16, len(carrierCodes)),
