@@ -2,7 +2,8 @@
 
 ## 0.5.4
 
-- This is the first release with a signed APK that you can download and install. The application is the same as 0.5.3.
+- This is the first release with a signed APK that you can download and install.
+- The app checks the certificate of a TLS server against the certificates of the phone, as in 0.5.2. The engine in 0.5.3 used only its own list, so a server with a private certificate stopped connecting.
 - The README offers the APK first, and the guide shows how to check it.
 
 ## 0.5.3

@@ -30,6 +30,15 @@ func buildEngineConfig(cfg clientcfg.Config, inbounds string) (*core.Config, err
 	}
 	settings["address"] = "127.0.0.1"
 	vpn["settings"] = settings
+	// The engine trusts only its own list of authorities by default. Use the list of the
+	// system, so a server with a certificate that the user trusts there works.
+	stream := maps.Clone(vpn["streamSettings"].(map[string]any))
+	if tls, ok := stream["tlsSettings"].(map[string]any); ok {
+		tls = maps.Clone(tls)
+		tls["useSystemCA"] = true
+		stream["tlsSettings"] = tls
+	}
+	vpn["streamSettings"] = stream
 	cfg.Outbounds = []map[string]any{vpn}
 
 	raw, err := cfg.JSON()
