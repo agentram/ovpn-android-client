@@ -70,6 +70,7 @@ internal class ReportRedactor(secrets: Collection<String>) {
             return values
         }
 
-        private val SAFE_LINK_KEYS = setOf("type", "security", "flow", "fp", "mode", "headerType", "alpn")
+        private val SAFE_LINK_KEYS = setOf("type", "security", "flow", "fp", "mode", "headerType", "alpn",
+            "support-x25519mlkem768")
     }
 }
