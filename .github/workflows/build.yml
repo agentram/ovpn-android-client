@@ -38,7 +38,7 @@ permissions:
   contents: read
 
 env:
-  XRAYKEEPER_ANDROID_VERSION_CODE: ${{ vars.XRAYKEEPER_ANDROID_VERSION_CODE || '4' }}
+  XRAYKEEPER_ANDROID_VERSION_CODE: ${{ vars.XRAYKEEPER_ANDROID_VERSION_CODE || '7' }}
 
 jobs:
   build:

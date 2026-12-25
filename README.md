@@ -43,7 +43,7 @@ Version **0.6.0**. [Install the app](#install-the-app) · [Connect](#connect) ·
 1. On the phone, download [`xraykeeper-tunnel-android.apk`](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk).
 2. Open the file. Android asks to allow installation from your browser or file manager: allow it and select **Install**.
 
-XrayKeeper Tunnel is not in Google Play yet. New versions appear in [Releases](https://github.com/agentram/xraykeeper-android/releases): install the new APK over the old one, and your access stays. To check the file first, see [check the APK](docs/guide.md#check-the-apk). You can also [build the app from source](docs/build.md).
+XrayKeeper Tunnel is not in Google Play yet. New versions appear in [Releases](https://github.com/agentram/xraykeeper-android/releases): install the new APK over the old one, and your access stays. O Tunnel, the app before version 0.6.0, is a separate app: see the [changelog](CHANGELOG.md). To check the file first, see [check the APK](docs/guide.md#check-the-apk). You can also [build the app from source](docs/build.md).
 
 ## Connect
 
