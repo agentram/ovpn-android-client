@@ -24,7 +24,7 @@ cd .build/core/apps/android
 ./gradlew :app:assembleDebug
 ```
 
-`prepare_core.py` downloads the version of [OVPN Core](https://github.com/agentram/ovpn) in `OVPN_CORE_COMMIT` and puts this app's source next to it in `.build/core`. It stops if you have uncommitted changes. `build-core.sh` builds the Go library with the VPN engine for ARM64 and x86-64.
+`prepare_core.py` downloads the version of [XrayKeeper Core](https://github.com/agentram/xraykeeper) in `XRAYKEEPER_CORE_COMMIT` and puts this app's source next to it in `.build/core`. It stops if you have uncommitted changes. `build-core.sh` builds the Go library with the VPN engine for ARM64 and x86-64.
 
 ## Install on a phone
 
@@ -36,11 +36,11 @@ Turn on **USB debugging** in the phone's developer options, connect it and run i
 
 You can also copy the APK to the phone and open it there.
 
-The debug build has its own application ID, `io.github.agentram.ovpn.tunnel.dev`, so it installs next to a release build. It is signed with the debug key of your computer. An APK from another computer does not install over it; remove the old one first, which also removes the saved access.
+The debug build has its own application ID, `io.github.agentram.xraykeeper.tunnel.dev`, so it installs next to a release build. It is signed with the debug key of your computer. An APK from another computer does not install over it; remove the old one first, which also removes the saved access.
 
 ## Packages from GitHub Actions
 
-The **Android** workflow makes a debug APK on demand. If a recent run in [Actions](https://github.com/agentram/ovpn-android-client/actions) has one, you can download it with a GitHub account.
+The **Android** workflow makes a debug APK on demand. If a recent run in [Actions](https://github.com/agentram/xraykeeper-android/actions) has one, you can download it with a GitHub account.
 
 ## Test
 

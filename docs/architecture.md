@@ -20,7 +20,7 @@ flowchart LR
 | Screens and state | `apps/android/app` | Access, profiles, status and reports |
 | VPN service | `TunnelService.kt` in the same module | Owns the TUN, connects, checks and reconnects |
 | Go library | `mobile/androidbridge` | Reads profiles and subscriptions, runs Xray, removes private data from reports |
-| OVPN Core | `OVPN_CORE_COMMIT` | Pinned Core source with the Xray version |
+| XrayKeeper Core | `XRAYKEEPER_CORE_COMMIT` | Pinned Core source with the Xray version |
 
 The app source and Core are combined only in the ignored `.build/core` folder.
 
@@ -38,7 +38,7 @@ The app source and Core are combined only in the ignored `.build/core` folder.
 - By default the TUN takes IPv4 and IPv6. In **IPv4 compatibility** mode Android blocks IPv6 while the VPN is on.
 - DNS goes to `1.1.1.1` through the tunnel.
 - The address of the VPN server is resolved on the physical network. The only sockets outside the TUN are protected connections to that server.
-- A private build can start in IPv4 mode: set `OVPN_ANDROID_DEFAULT_IPV4_ONLY=true` for the build.
+- A private build can start in IPv4 mode: set `XRAYKEEPER_ANDROID_DEFAULT_IPV4_ONLY=true` for the build.
 
 ## Data
 

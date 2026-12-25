@@ -23,7 +23,7 @@ build() {
   local ndk_bins=("$ANDROID_HOME"/ndk/28.2.13676358/toolchains/llvm/prebuilt/*/bin)
   test "${#ndk_bins[@]}" -eq 1
   test -d "$core/mobile/androidbridge" || python3 "$root/scripts/prepare_core.py"
-  work="$(mktemp -d "${TMPDIR:-/tmp}/ovpn-bridge-test.XXXXXX")"
+  work="$(mktemp -d "${TMPDIR:-/tmp}/xraykeeper-bridge-test.XXXXXX")"
   trap 'rm -rf "$work"' RETURN
   git -C "$core" archive HEAD -- go.mod go.sum internal mobile | tar -xf - -C "$work"
   # Test the bridge of this checkout, committed or not.
@@ -41,7 +41,7 @@ build() {
 
 run() {
   : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to a disposable emulator}"
-  local remote=/data/local/tmp/ovpn-bridge.test status=0
+  local remote=/data/local/tmp/xraykeeper-bridge.test status=0
   "$adb" -s "$ANDROID_SERIAL" push "$1" "$remote" >/dev/null
   "$adb" -s "$ANDROID_SERIAL" shell "chmod 755 $remote && cd /data/local/tmp && $remote -test.v -test.timeout=3m" || status=$?
   "$adb" -s "$ANDROID_SERIAL" shell rm -f "$remote" || true
@@ -54,7 +54,7 @@ case "${1:-}" in
   "")
     : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to a disposable emulator}"
     abi="$("$adb" -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')"
-    binary="$(mktemp "${TMPDIR:-/tmp}/ovpn-bridge.XXXXXX")"
+    binary="$(mktemp "${TMPDIR:-/tmp}/xraykeeper-bridge.XXXXXX")"
     trap 'rm -f "$binary"' EXIT
     build "$abi" "$binary"
     run "$binary"

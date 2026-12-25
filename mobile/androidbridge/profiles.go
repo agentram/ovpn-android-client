@@ -1,4 +1,4 @@
-// Package androidbridge implements OVPN Tunnel's gomobile binding.
+// Package androidbridge implements XrayKeeper Tunnel's gomobile binding.
 package androidbridge
 
 import (
@@ -16,7 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 const (
@@ -128,7 +128,7 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	}
 	switch network {
 	case "xhttp":
-		// OVPN serves XHTTP without TLS, either with VLESS Encryption or, as a fallback for
+		// XrayKeeper serves XHTTP without TLS, either with VLESS Encryption or, as a fallback for
 		// networks that block other profiles, without any encryption.
 		if !supportedXHTTP(q) {
 			item.Issue = "unsupported_profile"
@@ -145,7 +145,7 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	default:
 		item.Issue = "unsupported_profile"
 	}
-	// Validate even the unsupported OVPN transport variants before accepting a
+	// Validate even the unsupported XrayKeeper transport variants before accepting a
 	// subscription update. A broken URI must not replace a previous snapshot.
 	u.User = url.User(id.String())
 	u.Host = net.JoinHostPort(strings.ToLower(u.Hostname()), u.Port())

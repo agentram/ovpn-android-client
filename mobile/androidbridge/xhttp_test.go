@@ -32,8 +32,8 @@ import (
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 	"github.com/xtls/xray-core/transport/internet/tls"
 
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 const xhttpTestID = "389fa2c5-8d43-47fc-a223-1bd35ed2f02b"
@@ -65,7 +65,7 @@ func TestXHTTPImports(t *testing.T) {
 	}
 }
 
-// TestXHTTPThroughProtectedDialer runs both OVPN XHTTP profiles end to end: the client engine
+// TestXHTTPThroughProtectedDialer runs both XrayKeeper XHTTP profiles end to end: the client engine
 // dials only through the protected dialer, as on a phone, and fetches a page through the server.
 func TestXHTTPThroughProtectedDialer(t *testing.T) {
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

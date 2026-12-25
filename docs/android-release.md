@@ -2,17 +2,17 @@
 
 A checklist for maintainers. The app has not been published yet.
 
-O Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN endpoint. The app supports VLESS TCP/TLS and TCP/REALITY with Vision, and XHTTP with VLESS Encryption. [Google Play's VPN policy](https://support.google.com/googleplay/android-developer/answer/12564964?hl=en) expects traffic to the VPN endpoint to be encrypted; give reviewers a profile that uses one of these transports.
+XrayKeeper Tunnel uses Android's `VpnService` to encrypt device traffic to the user's VPN endpoint. The app supports VLESS TCP/TLS and TCP/REALITY with Vision, and XHTTP with VLESS Encryption. [Google Play's VPN policy](https://support.google.com/googleplay/android-developer/answer/12564964?hl=en) expects traffic to the VPN endpoint to be encrypted; give reviewers a profile that uses one of these transports.
 
 ## Device acceptance
 
-Use a dedicated OVPN deployment with disposable access. Verify HTTPS and DNS, TCP and UDP, and IPv4 and IPv6 from a separate app over both transports. Reject an incorrect REALITY key and an untrusted TLS certificate. Confirm Disconnect and permission revocation remove the TUN. Switch Wi-Fi and mobile data and verify the same profile recovers without direct traffic during the handover.
+Use a dedicated XrayKeeper deployment with disposable access. Verify HTTPS and DNS, TCP and UDP, and IPv4 and IPv6 from a separate app over both transports. Reject an incorrect REALITY key and an untrusted TLS certificate. Confirm Disconnect and permission revocation remove the TUN. Switch Wi-Fi and mobile data and verify the same profile recovers without direct traffic during the handover.
 
 Activate with a setup code and a QR image. Try the camera on a physical phone and verify that a second installation cannot use the same code. Import a VLESS link and a mixed subscription. Refresh a subscription with a removed or replaced active profile, then try an unavailable URL and a malformed response. Check profile switching, the diagnostic report flow, permission denial, sleep and resume, all three languages, both themes, large fonts and TalkBack. Record platform version, test result and sanitized failure stage. Use an ARM64 phone and check the 16 KiB build on a compatible device or emulator.
 
 ## Upload bundle
 
-Follow the [build instructions](build.md). Supply the upload keystore and its credentials through `OVPN_ANDROID_KEYSTORE`, `OVPN_ANDROID_STORE_PASSWORD`, `OVPN_ANDROID_KEY_ALIAS` and `OVPN_ANDROID_KEY_PASSWORD`. Build with `./gradlew :app:bundleRelease` and verify the resulting AAB with `jarsigner -verify`. Increase Android's `versionCode` for each upload. The ordinary development build produces an unsigned AAB.
+Follow the [build instructions](build.md). Supply the upload keystore and its credentials through `XRAYKEEPER_ANDROID_KEYSTORE`, `XRAYKEEPER_ANDROID_STORE_PASSWORD`, `XRAYKEEPER_ANDROID_KEY_ALIAS` and `XRAYKEEPER_ANDROID_KEY_PASSWORD`. Build with `./gradlew :app:bundleRelease` and verify the resulting AAB with `jarsigner -verify`. Increase Android's `versionCode` for each upload. The ordinary development build produces an unsigned AAB.
 
 Run the [16 KiB checks](https://developer.android.com/guide/practices/page-sizes) on the APK and use `bundletool dump config --bundle=<aab>` to confirm `PAGE_ALIGNMENT_16K`. Check the current [Play target SDK requirement](https://developer.android.com/google/play/requirements/target-sdk) before uploading.
 

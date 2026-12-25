@@ -1,6 +1,6 @@
 # Privacy
 
-O Tunnel has no accounts, ads, analytics or crash reporting. It sends nothing to the developers.
+XrayKeeper Tunnel has no accounts, ads, analytics or crash reporting. It sends nothing to the developers.
 
 ## What stays on the phone
 

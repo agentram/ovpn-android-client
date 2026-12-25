@@ -13,7 +13,7 @@ from pathlib import Path
 
 GRADLE_INIT = """gradle.projectsEvaluated {
     def app = gradle.rootProject.project(':app')
-    app.tasks.register('ovpnAuditDependencies') {
+    app.tasks.register('xraykeeperAuditDependencies') {
         doLast {
             ['releaseRuntimeClasspath', 'debugUnitTestRuntimeClasspath'].each { name ->
                 def graph = app.configurations.getByName(name).incoming.resolutionResult
@@ -25,7 +25,7 @@ GRADLE_INIT = """gradle.projectsEvaluated {
                 graph.allComponents.each { component ->
                     def id = component.id
                     if (id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
-                        println("OVPN_MAVEN " + id.group + ":" + id.module + " " + id.version)
+                        println("XRAYKEEPER_MAVEN " + id.group + ":" + id.module + " " + id.version)
                     }
                 }
             }
@@ -41,16 +41,16 @@ def resolved_dependencies(project):
         init_file.write_text(GRADLE_INIT, encoding="utf-8")
         output = subprocess.check_output(
             ["./gradlew", "--no-daemon", "--console=plain", "-q", "-I",
-             str(init_file), ":app:ovpnAuditDependencies"],
+             str(init_file), ":app:xraykeeperAuditDependencies"],
             cwd=project,
             text=True,
         )
 
     coordinates = set()
     for line in output.splitlines():
-        if not line.startswith("OVPN_MAVEN "):
+        if not line.startswith("XRAYKEEPER_MAVEN "):
             continue
-        match = re.fullmatch(r"OVPN_MAVEN ([\w.-]+:[\w.-]+) ([\w.+-]+)", line)
+        match = re.fullmatch(r"XRAYKEEPER_MAVEN ([\w.-]+:[\w.-]+) ([\w.+-]+)", line)
         if match is None:
             raise SystemExit("Gradle reported an invalid dependency coordinate")
         coordinates.add(match.groups())

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "OVPN Tunnel"
+rootProject.name = "XrayKeeper Tunnel"
 include(":app")

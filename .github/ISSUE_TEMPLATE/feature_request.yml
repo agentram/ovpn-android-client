@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to O Tunnel for Android
+description: Suggest an improvement to XrayKeeper Tunnel for Android
 labels: [enhancement]
 body:
   - type: textarea

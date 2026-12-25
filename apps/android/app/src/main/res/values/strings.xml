@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">O Tunnel</string>
+    <string name="app_name">XrayKeeper Tunnel</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="loading">Loading…</string>
@@ -63,7 +63,7 @@
     <string name="profile_changed">The active profile changed. Choose a profile to connect again.</string>
     <string name="permission_denied">Allow the VPN connection in the Android prompt.</string>
     <string name="permission_revoked">Another VPN app took over, or VPN permission was removed. Connect again.</string>
-    <string name="foreground_failed">Android could not start the connection. Open O Tunnel and try again.</string>
+    <string name="foreground_failed">Android could not start the connection. Open XrayKeeper Tunnel and try again.</string>
     <string name="tun_failed">Android could not start the connection. Try again.</string>
     <string name="endpoint_dns">Could not find the server. Try another profile.</string>
     <string name="network_missing">Waiting for internet. Turn on Wi-Fi or mobile data.</string>
@@ -86,7 +86,7 @@
     <string name="version_app">App %1$s</string>
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_body">Access is encrypted on this phone. QR codes are read on the device. O Tunnel checks the connection through www.gstatic.com. Problem reports are shared only when you choose to share them.</string>
+    <string name="privacy_body">Access is encrypted on this phone. QR codes are read on the device. XrayKeeper Tunnel checks the connection through www.gstatic.com. Problem reports are shared only when you choose to share them.</string>
     <string name="unverified">Sites do not open</string>
     <string name="profile_help">Start with the first profile. If it will not connect, try another one.</string>
     <string name="where_code">Where do I get a code?</string>
@@ -94,7 +94,7 @@
     <string name="paste_code">Paste access code</string>
     <string name="continue_action">Continue</string>
     <string name="profile_label">Profile</string>
-    <string name="profile_switch_live">O Tunnel will switch to this profile while the VPN stays on.</string>
+    <string name="profile_switch_live">XrayKeeper Tunnel will switch to this profile while the VPN stays on.</string>
     <string name="diagnostic_passed">The test site responded through the VPN.</string>
     <string name="diagnostic_failed">The check could not confirm HTTPS through the VPN. Share the report for details.</string>
     <string name="diagnostic_changed">The VPN changed during the check. Try again once connected.</string>
@@ -104,7 +104,7 @@
     <string name="check_pending">No internet check result yet.</string>
     <string name="language_system">Same as phone</string>
     <string name="permission_title">Allow VPN on this phone</string>
-    <string name="permission_body">Android will ask to allow O Tunnel to route your connection through the VPN.</string>
+    <string name="permission_body">Android will ask to allow XrayKeeper Tunnel to route your connection through the VPN.</string>
     <string name="disconnecting">Disconnecting…</string>
     <string name="route_held">VPN is still on. Disconnect if you need your regular internet connection now.</string>
     <string name="check_stale">VPN is on · Internet check is out of date</string>
@@ -139,7 +139,7 @@
     <string name="collect_again">Collect again</string>
     <string name="share_diagnostic_report">Share diagnostic report</string>
     <string name="report_privacy">The report stays on this phone until you share it. It includes device and network details and the names of sites opened during recording. Access codes, keys and server addresses are removed.</string>
-    <string name="report_share_text">O Tunnel diagnostic report. It includes device and network details and the names of sites opened during recording.</string>
+    <string name="report_share_text">XrayKeeper Tunnel diagnostic report. It includes device and network details and the names of sites opened during recording.</string>
     <string name="server_unreachable">The server did not answer in 25 seconds. Try another profile.</string>
     <string name="regular_internet">The VPN is off, so your regular internet works.</string>
     <string name="try_profile">Try %1$s</string>

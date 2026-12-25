@@ -9,6 +9,6 @@ const mtu = 1280
 // Without it a browser that picked an IPv6 address sends an IPv6 literal, which servers with
 // IPv4-only egress drop after the local TCP handshake: the page fails with an empty response.
 func tunInboundJSON() string {
-	return `[{"port":0,"protocol":"tun","settings":{"name":"ovpn","mtu":` + strconv.Itoa(mtu) +
+	return `[{"port":0,"protocol":"tun","settings":{"name":"xraykeeper","mtu":` + strconv.Itoa(mtu) +
 		`},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"],"routeOnly":false}}]`
 }

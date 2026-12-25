@@ -1,4 +1,4 @@
-# O Tunnel for Android documentation
+# XrayKeeper Tunnel for Android documentation
 
 ## For users
 
@@ -7,7 +7,7 @@
 - [Troubleshooting](troubleshooting.md)
 - [Privacy](privacy.md)
 
-Do you run the server? See how to [issue access for O Tunnel](https://github.com/agentram/ovpn/blob/main/docs/subscriptions.md#activate-o-tunnel).
+Do you run the server? See how to [issue access for XrayKeeper Tunnel](https://github.com/agentram/xraykeeper/blob/main/docs/subscriptions.md#activate-xraykeeper-tunnel).
 
 ## For developers
 

@@ -3,7 +3,7 @@ package androidbridge
 import (
 	"net"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 // configureRuntimeOutbound changes a fresh outbound after import and identity

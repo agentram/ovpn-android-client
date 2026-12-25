@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with O Tunnel for Android
+description: Report a reproducible problem with XrayKeeper Tunnel for Android
 labels: [bug]
 body:
   - type: input

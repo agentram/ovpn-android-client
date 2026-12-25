@@ -9,8 +9,8 @@ import (
 
 	"github.com/xtls/xray-core/infra/conf"
 
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 func fixtureLink(transport string) string {
@@ -22,7 +22,7 @@ func fixtureLink(transport string) string {
 	})
 }
 
-func TestOVPNImports(t *testing.T) {
+func TestXrayKeeperImports(t *testing.T) {
 	tls := fixtureLink(model.TransportProfileTLSSelfSNIWeb)
 	reality := fixtureLink(model.TransportProfileRealityTCPVision)
 	plain := fixtureLink(model.TransportProfilePlainXHTTP)

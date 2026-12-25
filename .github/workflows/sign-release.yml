@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 30
     environment: release
     env:
-      OVPN_ANDROID_VERSION_CODE: ${{ vars.OVPN_ANDROID_VERSION_CODE }}
+      XRAYKEEPER_ANDROID_VERSION_CODE: ${{ vars.XRAYKEEPER_ANDROID_VERSION_CODE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -23,10 +23,10 @@ jobs:
           go-version-file: .go-version
       - name: Require a published core tag
         run: |
-          core_sha="$(cat OVPN_CORE_COMMIT)"
-          tags="$(git ls-remote --tags https://github.com/agentram/ovpn.git)"
+          core_sha="$(cat XRAYKEEPER_CORE_COMMIT)"
+          tags="$(git ls-remote --tags https://github.com/agentram/xraykeeper.git)"
           awk -v sha="$core_sha" '$1 == sha && $2 ~ /^refs\/tags\/v?[0-9]+\.[0-9]+\.[0-9]+(\^\{\})?$/ { match_found=1 }
-            END { if (!match_found) { print "Pin a published stable OVPN core tag before signing" > "/dev/stderr"; exit 1 } }' <<< "$tags"
+            END { if (!match_found) { print "Pin a published stable XrayKeeper core tag before signing" > "/dev/stderr"; exit 1 } }' <<< "$tags"
       - name: Build the pinned mobile core
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -37,20 +37,20 @@ jobs:
       - name: Build and verify signed artifacts
         working-directory: .build/core/apps/android
         env:
-          KEYSTORE_B64: ${{ secrets.OVPN_ANDROID_KEYSTORE_B64 }}
-          OVPN_ANDROID_STORE_PASSWORD: ${{ secrets.OVPN_ANDROID_STORE_PASSWORD }}
-          OVPN_ANDROID_KEY_ALIAS: ${{ secrets.OVPN_ANDROID_KEY_ALIAS }}
-          OVPN_ANDROID_KEY_PASSWORD: ${{ secrets.OVPN_ANDROID_KEY_PASSWORD }}
-          EXPECTED_SIGNER: ${{ vars.OVPN_ANDROID_SIGNER_SHA256 }}
+          KEYSTORE_B64: ${{ secrets.XRAYKEEPER_ANDROID_KEYSTORE_B64 }}
+          XRAYKEEPER_ANDROID_STORE_PASSWORD: ${{ secrets.XRAYKEEPER_ANDROID_STORE_PASSWORD }}
+          XRAYKEEPER_ANDROID_KEY_ALIAS: ${{ secrets.XRAYKEEPER_ANDROID_KEY_ALIAS }}
+          XRAYKEEPER_ANDROID_KEY_PASSWORD: ${{ secrets.XRAYKEEPER_ANDROID_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.XRAYKEEPER_ANDROID_SIGNER_SHA256 }}
         run: |
           [[ "$EXPECTED_SIGNER" =~ ^[a-fA-F0-9]{64}$ ]]
-          [[ "$OVPN_ANDROID_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
-          test -n "$KEYSTORE_B64" && test -n "$OVPN_ANDROID_STORE_PASSWORD" && test -n "$OVPN_ANDROID_KEY_ALIAS" && test -n "$OVPN_ANDROID_KEY_PASSWORD" || exit 1
+          [[ "$XRAYKEEPER_ANDROID_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
+          test -n "$KEYSTORE_B64" && test -n "$XRAYKEEPER_ANDROID_STORE_PASSWORD" && test -n "$XRAYKEEPER_ANDROID_KEY_ALIAS" && test -n "$XRAYKEEPER_ANDROID_KEY_PASSWORD" || exit 1
           umask 077
-          OVPN_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/ovpn-signing.XXXXXXXX")"
-          export OVPN_ANDROID_KEYSTORE
-          trap 'rm -f -- "$OVPN_ANDROID_KEYSTORE"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$OVPN_ANDROID_KEYSTORE"
+          XRAYKEEPER_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/xraykeeper-signing.XXXXXXXX")"
+          export XRAYKEEPER_ANDROID_KEYSTORE
+          trap 'rm -f -- "$XRAYKEEPER_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$XRAYKEEPER_ANDROID_KEYSTORE"
           unset KEYSTORE_B64
           ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
           apk=app/build/outputs/apk/release/app-release.apk
@@ -59,13 +59,13 @@ jobs:
             awk '/^Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}')"
           test "$signer" = "${EXPECTED_SIGNER,,}"
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.ovpn.tunnel
-          test "$("$analyzer" manifest version-code "$apk")" = "$OVPN_ANDROID_VERSION_CODE"
+          test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.xraykeeper.tunnel
+          test "$("$analyzer" manifest version-code "$apk")" = "$XRAYKEEPER_ANDROID_VERSION_CODE"
           "$JAVA_HOME/bin/jarsigner" -verify "$aab"
           python3 "$GITHUB_WORKSPACE/scripts/check_mobile_artifact.py" "$apk" "$aab"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: otunnel-signed-android-${{ env.OVPN_ANDROID_VERSION_CODE }}
+          name: xraykeeper-tunnel-signed-android-${{ env.XRAYKEEPER_ANDROID_VERSION_CODE }}
           path: |
             .build/core/apps/android/app/build/outputs/apk/release/app-release.apk
             .build/core/apps/android/app/build/outputs/bundle/release/app-release.aab

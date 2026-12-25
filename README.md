@@ -1,15 +1,15 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.svg">
-    <img src="docs/screenshots/hero-dark.svg" width="100%" alt="O Tunnel for Android: scan a code, press one button">
+    <img src="docs/screenshots/hero-dark.svg" width="100%" alt="XrayKeeper Tunnel for Android: scan a code, press one button">
   </picture>
 </h1>
 
 <p align="center">
-  <a href="https://github.com/agentram/ovpn-android-client/stargazers"><img src="https://img.shields.io/github/stars/agentram/ovpn-android-client?style=flat&logo=github&color=4c7dff" alt="GitHub stars"></a>
-  <a href="https://github.com/agentram/ovpn-android-client/actions/workflows/quality.yml"><img src="https://github.com/agentram/ovpn-android-client/actions/workflows/quality.yml/badge.svg" alt="Quality"></a>
-  <a href="docs/guide.md"><img src="https://img.shields.io/badge/platform-Android%2010%2B-111a30" alt="O Tunnel for Android"></a>
-  <a href="https://github.com/agentram/ovpn-android-client/commits/main"><img src="https://img.shields.io/github/last-commit/agentram/ovpn-android-client?color=2fd98b" alt="Last commit"></a>
+  <a href="https://github.com/agentram/xraykeeper-android/stargazers"><img src="https://img.shields.io/github/stars/agentram/xraykeeper-android?style=flat&logo=github&color=4c7dff" alt="GitHub stars"></a>
+  <a href="https://github.com/agentram/xraykeeper-android/actions/workflows/quality.yml"><img src="https://github.com/agentram/xraykeeper-android/actions/workflows/quality.yml/badge.svg" alt="Quality"></a>
+  <a href="docs/guide.md"><img src="https://img.shields.io/badge/platform-Android%2010%2B-111a30" alt="XrayKeeper Tunnel for Android"></a>
+  <a href="https://github.com/agentram/xraykeeper-android/commits/main"><img src="https://img.shields.io/github/last-commit/agentram/xraykeeper-android?color=2fd98b" alt="Last commit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c7dff" alt="License: Apache-2.0"></a>
 </p>
 
@@ -29,21 +29,21 @@
 *The screenshots show demo servers.*
 
 > [!TIP]
-> **Got a QR code and want to connect today?** [Install O Tunnel](#install-the-app) and scan the code. A link that starts with `vless://` also works in other VPN apps that support VLESS: see the [client guide](https://github.com/agentram/ovpn/blob/main/docs/clients.md#en-section-5).
+> **Got a QR code and want to connect today?** [Install XrayKeeper Tunnel](#install-the-app) and scan the code. A link that starts with `vless://` also works in other VPN apps that support VLESS: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md#en-section-5).
 
 Version **0.5.4**. [Install the app](#install-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
 
 ## What you need
 
 - A phone with Android 10 or later.
-- Access to a VPN server: a QR code, a setup code or a link. O Tunnel does not sell or include VPN servers. Ask the person who runs your server, or [set up your own](https://github.com/agentram/ovpn).
+- Access to a VPN server: a QR code, a setup code or a link. XrayKeeper Tunnel does not sell or include VPN servers. Ask the person who runs your server, or [set up your own](https://github.com/agentram/xraykeeper).
 
 ## Install the app
 
-1. On the phone, download [`o-tunnel-android.apk`](https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk).
+1. On the phone, download [`xraykeeper-tunnel-android.apk`](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk).
 2. Open the file. Android asks to allow installation from your browser or file manager: allow it and select **Install**.
 
-O Tunnel is not in Google Play yet. New versions appear in [Releases](https://github.com/agentram/ovpn-android-client/releases): install the new APK over the old one, and your access stays. To check the file first, see [check the APK](docs/guide.md#check-the-apk). You can also [build the app from source](docs/build.md).
+XrayKeeper Tunnel is not in Google Play yet. New versions appear in [Releases](https://github.com/agentram/xraykeeper-android/releases): install the new APK over the old one, and your access stays. To check the file first, see [check the APK](docs/guide.md#check-the-apk). You can also [build the app from source](docs/build.md).
 
 ## Connect
 
@@ -65,27 +65,27 @@ It does not connect? The app says why and offers the next profile. See [troubles
 
 The app is in English, Russian and Chinese, with a dark and a light theme.
 
-## The OVPN projects
+## The XrayKeeper projects
 
 ```mermaid
 flowchart LR
-  desk["Person who runs the server<br/>(OVPN Desk or Core)"] -->|"sets up"| server["VPN server"]
-  desk -.->|"QR code or link"| app["O Tunnel<br/>(this app)"]
+  desk["Person who runs the server<br/>(XrayKeeper Desk or Core)"] -->|"sets up"| server["VPN server"]
+  desk -.->|"QR code or link"| app["XrayKeeper Tunnel<br/>(this app)"]
   app -->|VPN| server
   server --> net["Internet"]
 ```
 
-- [OVPN Core](https://github.com/agentram/ovpn): the server software and its command line.
-- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): a desktop app to manage servers and share access.
-- O Tunnel for iOS: the same app for iPhone. It is not published yet.
+- [XrayKeeper Core](https://github.com/agentram/xraykeeper): the server software and its command line.
+- [XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk): a desktop app to manage servers and share access.
+- XrayKeeper Tunnel for iOS: the same app for iPhone. It is not published yet.
 
 ## Help
 
 - [Troubleshooting](docs/troubleshooting.md)
-- [Questions](https://github.com/agentram/ovpn/discussions) and [bug reports](https://github.com/agentram/ovpn-android-client/issues). Never post your QR code, setup code or link.
+- [Questions](https://github.com/agentram/xraykeeper/discussions) and [bug reports](https://github.com/agentram/xraykeeper-android/issues). Never post your QR code, setup code or link.
 - [Security problems](SECURITY.md): report them privately.
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
 
 ## License
 
-O Tunnel is licensed under the [Apache License 2.0](LICENSE), the same as OVPN Core. It permits commercial use under its terms. Third-party components keep their own licenses; the build collects them in `assets/licenses/third-party.txt` inside the APK.
+XrayKeeper Tunnel is licensed under the [Apache License 2.0](LICENSE), the same as XrayKeeper Core. It permits commercial use under its terms. Third-party components keep their own licenses; the build collects them in `assets/licenses/third-party.txt` inside the APK.
