@@ -144,13 +144,6 @@ internal fun reportSummary(p: ReportParts): JSONArray {
     return JSONArray(lines.map { it.take(400) })
 }
 
-/**
- * Android's org.json writes "/" as "\/", which would hide URLs and paths from the
- * redactor. Unescaping it keeps the JSON valid and makes every value matchable.
- */
-internal fun redactReportJson(json: String, redactor: ReportRedactor, keep: Set<String>): String =
-    redactor.text(json.replace("\\/", "/"), keep)
-
 /** One JSON file: a short summary first, then every section. Redacted twice. */
 internal fun diagnosticReport(parts: ReportParts, redactor: ReportRedactor): String {
     val root = JSONObject()
@@ -175,7 +168,7 @@ internal fun diagnosticReport(parts: ReportParts, redactor: ReportRedactor): Str
             parts.subscriptions.optJSONObject(i)?.optString("supportId")?.takeIf { it.matches(Regex("[a-f0-9]{32}")) }?.let(::add)
         }
     }
-    var text = redactReportJson(root.toString(), redactor, keep)
+    var text = redactor.json(root.toString(), keep)
     // Engine log lines and site connections are the largest parts; drop their oldest rows first.
     val trimmable = listOf("engine" to "log", "sites" to "connections", "engine" to "timeline")
     for ((section, key) in trimmable) {
@@ -184,7 +177,7 @@ internal fun diagnosticReport(parts: ReportParts, redactor: ReportRedactor): Str
             val drop = maxOf(1, rows.length() / 4)
             repeat(drop) { rows.remove(0) }
             root.optJSONObject(section)?.put("trimmedForSize", true)
-            text = redactReportJson(root.toString(), redactor, keep)
+            text = redactor.json(root.toString(), keep)
         }
     }
     return text

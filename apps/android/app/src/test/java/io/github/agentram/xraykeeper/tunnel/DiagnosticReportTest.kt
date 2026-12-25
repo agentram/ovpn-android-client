@@ -139,7 +139,7 @@ class DiagnosticReportTest {
             ReportRedactor(emptyList()).text("""{"a":"https://x.test/p?q=1","b":"$uuid"}"""))
         assertEquals("plain words and none stay", ReportRedactor(listOf("none", "ab")).text("plain words and none stay"))
         val escaped = """{"u":"${subscription.replace("/", "\\/")}","p":"\/sub\/path"}"""
-        val unescaped = redactReportJson(escaped, ReportRedactor.forLibrary(library()), emptySet())
+        val unescaped = ReportRedactor.forLibrary(library()).json(escaped)
         assertFalse(unescaped, unescaped.contains("delivery.fixture.test") || unescaped.contains("fixture-private-marker"))
         assertEquals("/sub/path", JSONObject(unescaped).getString("p"))
         val named = ReportRedactor(ReportRedactor.linkSecrets("vless://$uuid@vpn.fixture.test:443?type=tcp&security=tls&sni=cover.fixture.online"))
@@ -148,6 +148,57 @@ class DiagnosticReportTest {
         assertEquals("""{"vpn":true}""", flagged.text("""{"vpn":true}"""))
         assertEquals("28015b54ce4049a37bbce34396978480e2b7caa6",
             ReportRedactor(emptyList()).text("28015b54ce4049a37bbce34396978480e2b7caa6", setOf("28015b54ce4049a37bbce34396978480e2b7caa6")))
+    }
+
+    @Test fun harmlessLinkValuesKeepTheReportReadable() {
+        val url = "https://delivery.fixture.test/sub/0f1e2d3c4b5a6978?raw=true&cache=false&limit=2500000&view=port&token=fixture-private-marker"
+        val library = library().let { it.copy(subscriptions = it.subscriptions.map { source -> source.copy(url = url) }) }
+        val text = diagnosticReport(parts(library), ReportRedactor.forLibrary(library))
+        val report = JSONObject(text)
+        val network = report.getJSONObject("network").getJSONObject("underlying")
+        assertEquals(true, network.get("validated"))
+        assertEquals(false, network.get("ipv6DefaultRoute"))
+        assertEquals(2_500_000, report.getJSONObject("engine").getJSONArray("sessions").getJSONObject(0).getInt("bytesDown"))
+        assertEquals(443, report.getJSONObject("sites").getJSONArray("hosts").getJSONObject(0).getInt("port"))
+        val summary = report.getJSONArray("summary").join("\n")
+        assertTrue(summary, summary.contains("IPv4 true · IPv6 false"))
+        for (secret in secrets + "0f1e2d3c4b5a6978") assertFalse("report keeps $secret", text.contains(secret, ignoreCase = true))
+    }
+
+    @Test fun redactorCleansNestedAndEscapedValues() {
+        val library = library().let { it.copy(subscriptions = it.subscriptions.map { source ->
+            source.copy(url = "$subscription&key=pa%2Fss%22word") }) }
+        val redactor = ReportRedactor.forLibrary(library)
+        val inner = JSONObject().put("url", subscription).put("deep", JSONObject().put("id", uuid).toString()).toString()
+        val unicode = "vpn.fixture.test".map { "\\u%04x".format(it.code) }.joinToString("")
+        val input = JSONObject()
+            .put("parts", JSONArray().put("https://").put(JSONObject().put("host", "delivery.fixture.test")
+                .put("path", JSONArray().put("sub").put("0f1e2d3c4b5a69788796a5b4c3d2e1f0"))).put("token=fixture-private-marker"))
+            .put("embedded", inner)
+            .put("slashes", subscription.replace("/", "\\/"))
+            .put("unicode", unicode)
+            .put("quoted", "key pa/ss\"word")
+            .put("line", "failed\\n$uuid")
+            .put("errors", JSONObject().put("vpn.fixture.test", 1).put("cover.fixture.test", 2).put("probe_failed", 3))
+            .put(shortId, JSONObject().put("kept", true))
+        // The parser also resolves escapes in the report itself.
+        val text = redactor.json(input.toString().replace("fixture-private", "\\u0066ixture-private"))
+        val out = JSONObject(text)
+        for (secret in secrets - "vless://" + listOf("pa/ss", "\\u0076", "\\/")) {
+            assertFalse("kept $secret in $text", text.contains(secret, ignoreCase = true))
+        }
+        val errors = out.getJSONObject("errors")
+        assertEquals(setOf("<redacted>", "<redacted> 2", "probe_failed"), errors.keys().asSequence().toSet())
+        assertEquals(3, errors.getInt("<redacted>") + errors.getInt("<redacted> 2"))
+        assertEquals("<redacted>", out.getString("unicode"))
+        assertEquals("sub", out.getJSONArray("parts").getJSONObject(1).getJSONArray("path").getString(0))
+        assertTrue(out.getJSONObject("<redacted>").getBoolean("kept"))
+    }
+
+    @Test fun unreadableReportIsCleanedAsText() {
+        val out = ReportRedactor(listOf("2500000", "vpn.fixture.test"))
+            .json("""{"bytes":2500000,"host":"vpn.fixture.test","id":"$uuid","url":"https:\/\/x.test\/p" """)
+        assertEquals("""{"bytes":<redacted>,"host":"<redacted>","id":"<uuid>","url":"<url>" """, out)
     }
 
     @Test fun rejectedProfilesSurviveStorage() {
