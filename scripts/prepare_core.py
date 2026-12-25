@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combine tracked client source with an immutable OVPN core commit for builds."""
+"""Combine tracked client source with an immutable XrayKeeper core commit for builds."""
 import argparse
 import io
 import json
@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 
 APP = Path(__file__).resolve().parents[1]
-PUBLIC_CORE = "https://github.com/agentram/ovpn.git"
+PUBLIC_CORE = "https://github.com/agentram/xraykeeper.git"
 
 
 def git(root, *args, env=None):
@@ -20,9 +20,9 @@ def git(root, *args, env=None):
 
 
 def build(source):
-    core = (APP / "OVPN_CORE_COMMIT").read_text().strip()
+    core = (APP / "XRAYKEEPER_CORE_COMMIT").read_text().strip()
     if not re.fullmatch(r"[0-9a-f]{40}", core):
-        raise SystemExit("OVPN_CORE_COMMIT must be a full lowercase Git SHA")
+        raise SystemExit("XRAYKEEPER_CORE_COMMIT must be a full lowercase Git SHA")
     app = git(APP, "rev-parse", "HEAD").decode().strip()
     version = git(APP, "show", f"{app}:VERSION").decode().strip()
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
@@ -36,7 +36,7 @@ def build(source):
     builds = APP / ".build"
     builds.mkdir(exist_ok=True)
     destination = builds / "core"
-    marker = destination / ".git" / "ovpn-build.json"
+    marker = destination / ".git" / "xraykeeper-build.json"
     identity = {"appCommit": app, "coreCommit": core}
     if destination.exists():
         if not marker.is_file():
@@ -71,11 +71,11 @@ def build(source):
         git(temporary, "add", "--", *(str(path) for path in paths), *module_inputs)
         epoch = git(APP, "show", "-s", "--format=%ct", app).decode().strip()
         timestamp = f"{epoch} +0000"
-        git(temporary, "-c", "user.name=OVPN Build", "-c", "user.email=build@example.invalid",
+        git(temporary, "-c", "user.name=XrayKeeper Build", "-c", "user.email=build@example.invalid",
             "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify", "-m",
             f"Combine client {app} with core {core}", env={**os.environ,
                 "GIT_AUTHOR_DATE": timestamp, "GIT_COMMITTER_DATE": timestamp})
-        (temporary / ".git" / "ovpn-build.json").write_text(json.dumps(identity) + "\n")
+        (temporary / ".git" / "xraykeeper-build.json").write_text(json.dumps(identity) + "\n")
         if git(temporary, "status", "--porcelain").strip():
             raise SystemExit("Prepared source is not clean")
         if destination.exists():

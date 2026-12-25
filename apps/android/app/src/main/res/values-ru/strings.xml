@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">O Tunnel</string>
+    <string name="app_name">XrayKeeper Tunnel</string>
     <string name="settings">Настройки</string>
     <string name="back">Назад</string>
     <string name="loading">Загрузка…</string>
@@ -63,7 +63,7 @@
     <string name="profile_changed">Активный профиль изменился. Выберите профиль и подключитесь снова.</string>
     <string name="permission_denied">Разрешите подключение VPN в окне Android.</string>
     <string name="permission_revoked">Другое VPN-приложение заняло подключение или разрешение на VPN отключено. Подключитесь снова.</string>
-    <string name="foreground_failed">Android не смог запустить подключение. Откройте O Tunnel и попробуйте снова.</string>
+    <string name="foreground_failed">Android не смог запустить подключение. Откройте XrayKeeper Tunnel и попробуйте снова.</string>
     <string name="tun_failed">Android не смог запустить подключение. Попробуйте ещё раз.</string>
     <string name="endpoint_dns">Не удалось найти сервер. Попробуйте другой профиль.</string>
     <string name="network_missing">Ждём интернет. Включите Wi-Fi или мобильную сеть.</string>
@@ -86,7 +86,7 @@
     <string name="version_app">Версия приложения %1$s</string>
     <string name="version_core">Xray %1$s</string>
     <string name="privacy">Конфиденциальность</string>
-    <string name="privacy_body">Данные доступа зашифрованы на телефоне. QR распознаются на устройстве. O Tunnel проверяет соединение через www.gstatic.com. Отчёт отправляется только по вашему выбору.</string>
+    <string name="privacy_body">Данные доступа зашифрованы на телефоне. QR распознаются на устройстве. XrayKeeper Tunnel проверяет соединение через www.gstatic.com. Отчёт отправляется только по вашему выбору.</string>
     <string name="unverified">Сайты не открываются</string>
     <string name="profile_help">Начните с первого профиля. Если он не подключается, попробуйте другой.</string>
     <string name="where_code">Где взять код?</string>
@@ -94,7 +94,7 @@
     <string name="paste_code">Вставить код доступа</string>
     <string name="continue_action">Продолжить</string>
     <string name="profile_label">Профиль</string>
-    <string name="profile_switch_live">O Tunnel переключится на этот профиль, сохранив VPN включённым.</string>
+    <string name="profile_switch_live">XrayKeeper Tunnel переключится на этот профиль, сохранив VPN включённым.</string>
     <string name="diagnostic_passed">Тестовый сайт ответил через VPN.</string>
     <string name="diagnostic_failed">Проверка не подтвердила HTTPS через VPN. Подробности можно отправить в отчёте.</string>
     <string name="diagnostic_changed">VPN изменился во время проверки. Повторите проверку после подключения.</string>
@@ -104,7 +104,7 @@
     <string name="check_pending">Результата проверки интернета пока нет.</string>
     <string name="language_system">Как на телефоне</string>
     <string name="permission_title">Разрешите VPN на телефоне</string>
-    <string name="permission_body">Android попросит разрешить O Tunnel направлять трафик через VPN.</string>
+    <string name="permission_body">Android попросит разрешить XrayKeeper Tunnel направлять трафик через VPN.</string>
     <string name="disconnecting">Отключаем…</string>
     <string name="route_held">VPN ещё включён. Отключите его, если нужно вернуться к обычному интернету.</string>
     <string name="check_stale">VPN включён · Проверка интернета устарела</string>
@@ -139,7 +139,7 @@
     <string name="collect_again">Собрать заново</string>
     <string name="share_diagnostic_report">Поделиться диагностическим отчётом</string>
     <string name="report_privacy">Отчёт хранится на этом телефоне, пока вы им не поделитесь. В нём есть сведения об устройстве и сети и названия сайтов, открытых во время записи. Коды доступа, ключи и адреса серверов удаляются.</string>
-    <string name="report_share_text">Диагностический отчёт O Tunnel. В нём есть сведения об устройстве и сети и названия сайтов, открытых во время записи.</string>
+    <string name="report_share_text">Диагностический отчёт XrayKeeper Tunnel. В нём есть сведения об устройстве и сети и названия сайтов, открытых во время записи.</string>
     <string name="server_unreachable">Сервер не ответил за 25 секунд. Попробуйте другой профиль.</string>
     <string name="regular_internet">VPN выключен, обычный интернет работает.</string>
     <string name="try_profile">Попробовать %1$s</string>

@@ -38,9 +38,9 @@ import (
 	_ "github.com/xtls/xray-core/transport/internet/tls"
 	"golang.org/x/net/dns/dnsmessage"
 
-	"ovpn/internal/model"
-	"ovpn/internal/subscription"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
+	"xraykeeper/internal/xraycfg"
 )
 
 const (
@@ -70,7 +70,7 @@ func androidFixture(ctx context.Context, dir string) error {
 	}
 	defer hits.Close()
 	website := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host == "www.gstatic.com" && r.URL.Path == "/ovpn-egress-test" {
+		if r.Host == "www.gstatic.com" && r.URL.Path == "/xraykeeper-egress-test" {
 			host, _, err := net.SplitHostPort(r.RemoteAddr)
 			if err != nil {
 				w.WriteHeader(http.StatusInternalServerError)
@@ -78,7 +78,7 @@ func androidFixture(ctx context.Context, dir string) error {
 			}
 			if r.URL.RawQuery == "browser=1" {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = fmt.Fprintf(w, "<!doctype html><html lang=en><meta name=viewport content='width=device-width'><title>O Tunnel test</title><h1>Website opened through O Tunnel</h1><p>Source address: %s</p></html>", host)
+				_, _ = fmt.Fprintf(w, "<!doctype html><html lang=en><meta name=viewport content='width=device-width'><title>XrayKeeper Tunnel test</title><h1>Website opened through XrayKeeper Tunnel</h1><p>Source address: %s</p></html>", host)
 				return
 			}
 			_, _ = fmt.Fprintln(w, host)
@@ -289,7 +289,7 @@ func certificates(root *os.Root) (tls.Certificate, error) {
 	if err != nil {
 		return tls.Certificate{}, err
 	}
-	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "OVPN test CA"},
+	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "XrayKeeper test CA"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), BasicConstraintsValid: true, IsCA: true,
 		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
 	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, caKey.Public(), caKey)

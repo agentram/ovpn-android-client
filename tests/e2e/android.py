@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 from run import ROOT, PRIVATE, background, check, command, port, until
 
-NAMESPACE = "io.github.agentram.ovpn.tunnel"
+NAMESPACE = "io.github.agentram.xraykeeper.tunnel"
 PACKAGE = NAMESPACE + ".dev"
 ACTIVITY = f"{PACKAGE}/{NAMESPACE}.MainActivity"
 # The system share sheet, by the window that has focus.
@@ -22,8 +22,8 @@ NOT_RESPONDING = re.compile(r"^(.+) isn.t responding$")
 
 class Emulator:
     def __init__(self):
-        self.serial = os.environ.get("OVPN_E2E_ANDROID_SERIAL", "")
-        check(re.fullmatch(r"emulator-\d+", self.serial), "Set OVPN_E2E_ANDROID_SERIAL to the disposable emulator")
+        self.serial = os.environ.get("XRAYKEEPER_E2E_ANDROID_SERIAL", "")
+        check(re.fullmatch(r"emulator-\d+", self.serial), "Set XRAYKEEPER_E2E_ANDROID_SERIAL to the disposable emulator")
         self.adb = Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb"
         self.run("wait-for-device", timeout=120)
         until(lambda: self.shell("getprop", "sys.boot_completed").strip() == "1", "Android boot", 150)
@@ -64,8 +64,8 @@ class Emulator:
         self.root()
         cert_hash = command("openssl", "x509", "-subject_hash_old", "-in", root,
                             "-noout", text=True, capture_output=True).stdout.strip()
-        target = self.shell("mktemp", "-d", "/data/local/tmp/ovpn-e2e-certs.XXXXXX").strip()
-        check(re.fullmatch(r"/data/local/tmp/ovpn-e2e-certs\.[A-Za-z0-9]+", target), "Cannot create emulator trust directory")
+        target = self.shell("mktemp", "-d", "/data/local/tmp/xraykeeper-e2e-certs.XXXXXX").strip()
+        check(re.fullmatch(r"/data/local/tmp/xraykeeper-e2e-certs\.[A-Za-z0-9]+", target), "Cannot create emulator trust directory")
         ca_path = "/apex/com.android.conscrypt/cacerts"
         self.shell("sh", "-c", f"cp {ca_path}/* {target}/")
         self.run("push", root, f"{target}/{cert_hash}.0")
@@ -78,7 +78,7 @@ class Emulator:
 
     def screen(self):
         # Dump and read a file: exec-out's /dev/tty behavior differs by image.
-        remote = "/data/local/tmp/ovpn-e2e-window.xml"
+        remote = "/data/local/tmp/xraykeeper-e2e-window.xml"
         try:
             self.shell("uiautomator", "dump", remote, timeout=15)
             data = self.shell("cat", remote)
@@ -99,12 +99,12 @@ class Emulator:
         return None
 
     def wait_for_system(self, nodes):
-        """Answer Wait when another app is not responding; fail when O Tunnel is."""
+        """Answer Wait when another app is not responding; fail when XrayKeeper Tunnel is."""
         for node in nodes:
             name = NOT_RESPONDING.match(node.get("text", ""))
             if not name:
                 continue
-            check(name.group(1) != "O Tunnel", "O Tunnel is not responding")
+            check(name.group(1) != "XrayKeeper Tunnel", "XrayKeeper Tunnel is not responding")
             wait = next((other for other in nodes if other.get("text") == "Wait"), None)
             if wait is not None:
                 self.tap_node(wait.attrib)
@@ -207,7 +207,7 @@ class Emulator:
         return min(controls, key=controls.get)
 
     def capture(self, name):
-        directory = os.environ.get("OVPN_E2E_SCREENSHOTS")
+        directory = os.environ.get("XRAYKEEPER_E2E_SCREENSHOTS")
         if directory:
             path = Path(directory)
             path.mkdir(exist_ok=True, parents=True)
@@ -252,17 +252,17 @@ class Emulator:
         probe = directory / "egressprobe"
         command("go", "build", "-trimpath", "-o", probe, "./tests/e2e/egressprobe",
                 env={**os.environ, "GOOS": "linux", "GOARCH": arch, "CGO_ENABLED": "0"}, timeout=120)
-        self.run("push", probe, "/data/local/tmp/ovpn-egress")
-        self.run("push", directory / "root.pem", "/data/local/tmp/ovpn-egress-ca.pem")
-        self.shell("chmod", "755", "/data/local/tmp/ovpn-egress")
+        self.run("push", probe, "/data/local/tmp/xraykeeper-egress")
+        self.run("push", directory / "root.pem", "/data/local/tmp/xraykeeper-egress-ca.pem")
+        self.shell("chmod", "755", "/data/local/tmp/xraykeeper-egress")
 
     def egress(self, address):
-        return self.shell("su", "shell", "/data/local/tmp/ovpn-egress", address).strip()
+        return self.shell("su", "shell", "/data/local/tmp/xraykeeper-egress", address).strip()
 
     def check_browser(self):
         self.shell("am", "start", "-a", "android.intent.action.VIEW",
-                   "-d", "https://www.gstatic.com/ovpn-egress-test?browser=1")
-        self.find("Website opened through O Tunnel")
+                   "-d", "https://www.gstatic.com/xraykeeper-egress-test?browser=1")
+        self.find("Website opened through XrayKeeper Tunnel")
         self.find("Source address: ::1")
         self.launch()
         print("PASS Android browser opened the test website from the tunnel egress", flush=True)
@@ -279,7 +279,7 @@ def build_android():
 
 
 def android(lab):
-    apk_env = os.environ.get("OVPN_E2E_ANDROID_APK")
+    apk_env = os.environ.get("XRAYKEEPER_E2E_ANDROID_APK")
     apk = Path(apk_env).resolve() if apk_env else build_android()
     check(apk.is_file(), "The Android test APK has not been built")
     emulator = Emulator()
@@ -392,7 +392,7 @@ def tunnels(emulator, directory):
     check(hits.stat().st_size > 0, "Connected without reaching the private HTTPS responder through TUN")
     check(emulator.egress(via_tunnel) == "::1", "External HTTPS client did not use REALITY egress")
     emulator.capture("connected")
-    if os.environ.get("OVPN_E2E_ANDROID_BROWSER") == "1":
+    if os.environ.get("XRAYKEEPER_E2E_ANDROID_BROWSER") == "1":
         emulator.check_browser()
     ip_mode(emulator, "IPv4 compatibility", ipv6=False)
     ip_mode(emulator, "IPv4 and IPv6", ipv6=True)
@@ -432,7 +432,7 @@ def tunnels(emulator, directory):
     folder = "cache/connection-reports"
     # A closed share sheet can still be listed by dumpsys, so wait for the file itself.
     files = until(lambda: report_files(emulator, folder), "Exported JSON report")
-    check(len(files) == 1 and re.fullmatch(r"o-tunnel-[A-Za-z0-9-]+\.json", files[0]),
+    check(len(files) == 1 and re.fullmatch(r"xraykeeper-tunnel-[A-Za-z0-9-]+\.json", files[0]),
           "Expected one exported JSON report")
     report = emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}")
     decoded = json.loads(report)
@@ -469,8 +469,8 @@ def diagnostic_report(emulator):
     emulator.tap("Collect diagnostic report")
     emulator.find("Finish now", 60)
     emulator.shell("am", "start", "-a", "android.intent.action.VIEW",
-                   "-d", "https://www.gstatic.com/ovpn-egress-test?browser=1")
-    emulator.find("Website opened through O Tunnel")
+                   "-d", "https://www.gstatic.com/xraykeeper-egress-test?browser=1")
+    emulator.find("Website opened through XrayKeeper Tunnel")
     emulator.launch()
     emulator.tap("Finish now")
     emulator.tap("Share diagnostic report", 60)
@@ -478,7 +478,7 @@ def diagnostic_report(emulator):
           "Android share sheet")
     folder = "cache/connection-reports"
     files = until(lambda: report_files(emulator, folder), "Exported diagnostic report")
-    check(len(files) == 1 and re.fullmatch(r"o-tunnel-[A-Za-z0-9-]+\.json", files[0]),
+    check(len(files) == 1 and re.fullmatch(r"xraykeeper-tunnel-[A-Za-z0-9-]+\.json", files[0]),
           "Expected one exported diagnostic report")
     report = emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}")
     decoded = json.loads(report)
@@ -493,7 +493,7 @@ def diagnostic_report(emulator):
           "Diagnostic report lacks engine traffic or the selected profile")
     check(not PRIVATE.search(report) and not re.search(r'https?://|mobile\.fixture\.test', report),
           "Diagnostic report leaked credentials or profile addresses")
-    directory = os.environ.get("OVPN_E2E_REPORTS")
+    directory = os.environ.get("XRAYKEEPER_E2E_REPORTS")
     if directory:
         Path(directory).mkdir(exist_ok=True, parents=True)
         (Path(directory) / "android-diagnostic-report.json").write_text(json.dumps(decoded, indent=2) + "\n")
@@ -509,7 +509,7 @@ def replay_and_qr(emulator, code, qr):
     emulator.enter(code)
     emulator.find("This code has expired or was already used. Ask for a new one.")
     emulator.tap("Cancel")
-    photo = f"/sdcard/Pictures/ovpn-e2e-setup-{uuid.uuid4().hex}.png"
+    photo = f"/sdcard/Pictures/xraykeeper-e2e-setup-{uuid.uuid4().hex}.png"
     emulator.run("push", qr, photo)
     emulator.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + photo)
     emulator.tap("Scan QR code")

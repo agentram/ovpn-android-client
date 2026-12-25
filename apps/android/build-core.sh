@@ -14,7 +14,7 @@ fi
 
 # gomobile records its local module replacement in the engine's build info.
 # Build tracked sources under a neutral temporary path rather than a home checkout.
-work="$(mktemp -d /tmp/ovpn-android-build.XXXXXX)"
+work="$(mktemp -d /tmp/xraykeeper-android-build.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/core" "$work/tools"
 git -C "$repo" archive HEAD -- go.mod go.sum LICENSE internal mobile | tar -xf - -C "$work/core"
@@ -46,10 +46,10 @@ fi
 go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 # Match upstream Xray Android builds for the pinned anet dependency.
 gomobile bind -target=android/arm64,android/amd64 -androidapi 29 \
-    -javapkg io.github.agentram.ovpn -trimpath -ldflags="-s -w -checklinkname=0" \
+    -javapkg io.github.agentram.xraykeeper -trimpath -ldflags="-s -w -checklinkname=0" \
     -o "$work/androidbridge.aar" ./mobile/androidbridge
 mkdir -p "$work/assets/licenses" "$android_dir/app/libs"
-cp LICENSE "$work/assets/licenses/OVPN.txt"
+cp LICENSE "$work/assets/licenses/XrayKeeper.txt"
 GOOS=android GOARCH=arm64 CGO_ENABLED=1 python3 "$android_dir/third_party_notices.py" \
     --also "github.com/xtls/xray-core has the change in mobile/androidbridge/patches" \
     --also "AndroidX, Jetpack Compose, Kotlin, OkHttp, Okio, ZXing and ZXing Android Embedded: Apache-2.0" \

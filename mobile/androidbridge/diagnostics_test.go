@@ -16,7 +16,7 @@ import (
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/session"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // linkSecrets returns every value of a fixture link that must never reach a report.

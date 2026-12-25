@@ -102,7 +102,7 @@ class ScrollTests(unittest.TestCase):
 
 class FakeShareSheet:
     """A share sheet that takes focus late and loses the first Back sent to it."""
-    APP = "mCurrentFocus=Window{1 u0 io.github.agentram.ovpn.tunnel.dev/io.github.agentram.ovpn.tunnel.MainActivity}"
+    APP = "mCurrentFocus=Window{1 u0 io.github.agentram.xraykeeper.tunnel.dev/io.github.agentram.xraykeeper.tunnel.MainActivity}"
     SHEET = "mCurrentFocus=Window{2 u0 com.android.intentresolver/com.android.intentresolver.ChooserActivity}"
 
     def __init__(self, lost_backs=1, opening_polls=2):
@@ -182,9 +182,9 @@ class NotRespondingTests(unittest.TestCase):
         self.assertEqual(emulator.find("Add subscription", timeout=5)["text"], "Add subscription")
         self.assertEqual(state["taps"], [("input", "tap", 160, 120)])
 
-    def test_fails_when_o_tunnel_does_not_respond(self):
-        emulator, state = self.emulator("O Tunnel")
-        with self.assertRaisesRegex(AssertionError, "O Tunnel is not responding"):
+    def test_fails_when_xraykeeper_tunnel_does_not_respond(self):
+        emulator, state = self.emulator("XrayKeeper Tunnel")
+        with self.assertRaisesRegex(AssertionError, "XrayKeeper Tunnel is not responding"):
             emulator.find("Add subscription", timeout=5)
         self.assertEqual(state["taps"], [])
 

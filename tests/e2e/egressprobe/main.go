@@ -1,4 +1,4 @@
-// The emulator runs this HTTPS client under the shell UID, outside O Tunnel.
+// The emulator runs this HTTPS client under the shell UID, outside XrayKeeper Tunnel.
 package main
 
 import (
@@ -17,7 +17,7 @@ func main() {
 	if len(os.Args) != 2 {
 		os.Exit(2)
 	}
-	pem, err := os.ReadFile("/data/local/tmp/ovpn-egress-ca.pem")
+	pem, err := os.ReadFile("/data/local/tmp/xraykeeper-egress-ca.pem")
 	roots := x509.NewCertPool()
 	if err != nil || !roots.AppendCertsFromPEM(pem) {
 		os.Exit(2)
@@ -29,7 +29,7 @@ func main() {
 			return dialer.DialContext(ctx, network, os.Args[1])
 		},
 	}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	response, err := client.Get("https://www.gstatic.com/ovpn-egress-test")
+	response, err := client.Get("https://www.gstatic.com/xraykeeper-egress-test")
 	if err != nil {
 		os.Exit(1)
 	}

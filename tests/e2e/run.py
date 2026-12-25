@@ -1,4 +1,4 @@
-"""Run isolated journeys through the built CLI, Desk, or O Tunnel."""
+"""Run isolated journeys through the built CLI, Desk, or XrayKeeper Tunnel."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -73,10 +73,10 @@ def response(url):
 class Lab:
     def __init__(self, directory):
         self.directory = directory
-        self.worker = directory / "ovpn"
+        self.worker = directory / "xraykeeper"
         self.fixture = directory / "fixture"
         self.workspace = directory / "workspace"
-        command("go", "build", "-o", self.worker, "./cmd/ovpn", timeout=240)
+        command("go", "build", "-o", self.worker, "./cmd/xraykeeper", timeout=240)
         command("go", "build", "-o", self.fixture, "./tests/e2e/fixture", timeout=240)
 
     def cli(self, *args, fail=None, workspace=None, timeout=45):
@@ -109,7 +109,7 @@ class Lab:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run the O Tunnel emulator journey")
+    parser = argparse.ArgumentParser(description="Run the XrayKeeper Tunnel emulator journey")
     parser.add_argument("suite", choices=("android", "android-build"))
     args = parser.parse_args()
     from android import android, build_android
@@ -117,7 +117,7 @@ def main():
     if args.suite == "android-build":
         build_android()
     else:
-        with tempfile.TemporaryDirectory(prefix="ovpn-android-e2e-") as directory:
+        with tempfile.TemporaryDirectory(prefix="xraykeeper-android-e2e-") as directory:
             android(Lab(Path(directory)))
 
 

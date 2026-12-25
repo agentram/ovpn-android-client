@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths:
       - .go-version
-      - OVPN_CORE_COMMIT
+      - XRAYKEEPER_CORE_COMMIT
       - MOBILE_TOOL_VERSION
       - apps/android/**/*.gradle.kts
       - apps/android/gradle.properties
@@ -38,7 +38,7 @@ permissions:
   contents: read
 
 env:
-  OVPN_ANDROID_VERSION_CODE: ${{ vars.OVPN_ANDROID_VERSION_CODE || '4' }}
+  XRAYKEEPER_ANDROID_VERSION_CODE: ${{ vars.XRAYKEEPER_ANDROID_VERSION_CODE || '7' }}
 
 jobs:
   build:
@@ -63,9 +63,9 @@ jobs:
           go-version-file: .go-version
           cache-dependency-path: |
             .go-version
-            OVPN_CORE_COMMIT
+            XRAYKEEPER_CORE_COMMIT
             MOBILE_TOOL_VERSION
-      - name: Prepare the pinned OVPN source
+      - name: Prepare the pinned XrayKeeper source
         run: python3 scripts/prepare_core.py
       - name: Install Android SDK packages
         run: |
@@ -110,9 +110,9 @@ jobs:
           version="$(cat ../../APP_VERSION)"
           apk=app/build/outputs/apk/debug/app-debug.apk
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.ovpn.tunnel.dev
+          test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.xraykeeper.tunnel.dev
           test "$("$analyzer" manifest version-name "$apk")" = "$version"
-          test "$("$analyzer" manifest version-code "$apk")" = "$OVPN_ANDROID_VERSION_CODE"
+          test "$("$analyzer" manifest version-code "$apk")" = "$XRAYKEEPER_ANDROID_VERSION_CODE"
           artifacts=("$apk")
           if [[ "$SCOPE" != emulator ]]; then
             artifacts+=(app/build/outputs/bundle/release/app-release.aab)
@@ -136,7 +136,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ovpn-tunnel-android-apk-${{ steps.version.outputs.value }}
+          name: xraykeeper-tunnel-android-apk-${{ steps.version.outputs.value }}
           path: .build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           compression-level: 0
@@ -147,7 +147,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ovpn-tunnel-android-aab-${{ steps.version.outputs.value }}
+          name: xraykeeper-tunnel-android-aab-${{ steps.version.outputs.value }}
           path: .build/core/apps/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           compression-level: 0
@@ -161,7 +161,7 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.value }}
         run: |
           {
-            printf '### O Tunnel for Android %s\n\n' "$APP_VERSION"
+            printf '### XrayKeeper Tunnel for Android %s\n\n' "$APP_VERSION"
             printf '[Download the debug APK](%s)\n\n' "$APK_URL"
             if [ -n "$AAB_URL" ]; then
               printf '[Download the unsigned AAB](%s)\n\n' "$AAB_URL"
@@ -174,7 +174,7 @@ jobs:
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') &&
       inputs.scope != 'package'
-    name: O Tunnel emulator journeys
+    name: XrayKeeper Tunnel emulator journeys
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -188,9 +188,9 @@ jobs:
           # Restore the cache that the package job keeps on main.
           cache-dependency-path: |
             .go-version
-            OVPN_CORE_COMMIT
+            XRAYKEEPER_CORE_COMMIT
             MOBILE_TOOL_VERSION
-      - name: Prepare the pinned OVPN source
+      - name: Prepare the pinned XrayKeeper source
         run: python3 scripts/prepare_core.py
       - name: Restore the tested APK
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -217,35 +217,35 @@ jobs:
       - name: Test on disposable emulator
         working-directory: .build/core
         env:
-          OVPN_E2E_ANDROID_SERIAL: emulator-5554
-          OVPN_E2E_ANDROID_APK: ${{ github.workspace }}/.build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
-          OVPN_E2E_REPORTS: ${{ runner.temp }}/e2e-reports
-          OVPN_E2E_SCREENSHOTS: ${{ runner.temp }}/e2e-screenshots
-          ANDROID_AVD_HOME: ${{ runner.temp }}/ovpn-avd
+          XRAYKEEPER_E2E_ANDROID_SERIAL: emulator-5554
+          XRAYKEEPER_E2E_ANDROID_APK: ${{ github.workspace }}/.build/core/apps/android/app/build/outputs/apk/debug/app-debug.apk
+          XRAYKEEPER_E2E_REPORTS: ${{ runner.temp }}/e2e-reports
+          XRAYKEEPER_E2E_SCREENSHOTS: ${{ runner.temp }}/e2e-screenshots
+          ANDROID_AVD_HOME: ${{ runner.temp }}/xraykeeper-avd
         run: |
           set -euo pipefail
           mkdir -p "$ANDROID_AVD_HOME"
           sudo chmod a+rw /dev/kvm
-          test -f "$OVPN_E2E_ANDROID_APK"
+          test -f "$XRAYKEEPER_E2E_ANDROID_APK"
           adb="$ANDROID_HOME/platform-tools/adb"
           emulator="$ANDROID_HOME/emulator/emulator"
           "$adb" start-server
           "$emulator" -accel-check
           printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
-            -n ovpn-e2e -k "system-images;android-36;default;x86_64" --force
-          avd_config="$ANDROID_AVD_HOME/ovpn-e2e.avd/config.ini"
+            -n xraykeeper-e2e -k "system-images;android-36;default;x86_64" --force
+          avd_config="$ANDROID_AVD_HOME/xraykeeper-e2e.avd/config.ini"
           sed -i '/^disk.dataPartition.size[[:space:]]*=/d' "$avd_config"
           printf 'disk.dataPartition.size=2048M\n' >> "$avd_config"
           df -h "$ANDROID_AVD_HOME"
-          "$emulator" -avd ovpn-e2e -port 5554 \
+          "$emulator" -avd xraykeeper-e2e -port 5554 \
             -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan \
-            > "$RUNNER_TEMP/ovpn-emulator.log" 2>&1 &
+            > "$RUNNER_TEMP/xraykeeper-emulator.log" 2>&1 &
           emulator_pid=$!
           cleanup() {
             result=$?
             if [ "$result" -ne 0 ]; then
               "$adb" devices
-              tail -60 "$RUNNER_TEMP/ovpn-emulator.log"
+              tail -60 "$RUNNER_TEMP/xraykeeper-emulator.log"
             fi
             kill "$emulator_pid" 2>/dev/null || true
             return "$result"
@@ -256,7 +256,7 @@ jobs:
               echo "Android emulator exited before boot" >&2
               exit 1
             fi
-            if [ "$(timeout 5 "$adb" -s "$OVPN_E2E_ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+            if [ "$(timeout 5 "$adb" -s "$XRAYKEEPER_E2E_ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
               break
             fi
             sleep 2
@@ -267,7 +267,7 @@ jobs:
           fi
           # Run the journeys even when the bridge tests fail, then report both.
           bridge=0
-          ANDROID_SERIAL="$OVPN_E2E_ANDROID_SERIAL" "$GITHUB_WORKSPACE/scripts/bridge_device_test.sh" \
+          ANDROID_SERIAL="$XRAYKEEPER_E2E_ANDROID_SERIAL" "$GITHUB_WORKSPACE/scripts/bridge_device_test.sh" \
             run apps/android/app/build/outputs/bridge/androidbridge.test || bridge=$?
           python3 -B tests/e2e/run.py android
           test "$bridge" -eq 0
@@ -276,7 +276,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ovpn-tunnel-android-diagnostic-report-${{ needs.build.outputs.version }}
+          name: xraykeeper-tunnel-android-diagnostic-report-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/e2e-reports
           if-no-files-found: ignore
           retention-days: 7
@@ -285,7 +285,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ovpn-tunnel-android-screenshots-${{ needs.build.outputs.version }}
+          name: xraykeeper-tunnel-android-screenshots-${{ needs.build.outputs.version }}
           path: ${{ runner.temp }}/e2e-screenshots
           if-no-files-found: ignore
           retention-days: 7

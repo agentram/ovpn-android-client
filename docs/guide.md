@@ -80,8 +80,8 @@ See also [troubleshooting](troubleshooting.md).
 
 You can check on a computer that the APK comes from this project.
 
-- **Checksum:** download `SHA256SUMS.txt` from the same [release](https://github.com/agentram/ovpn-android-client/releases) into the folder of the APK and run `shasum -a 256 --check SHA256SUMS.txt` (macOS) or `sha256sum --check SHA256SUMS.txt` (Linux).
-- **Signature:** run `apksigner verify --print-certs o-tunnel-android.apk`; `apksigner` is part of the Android SDK build tools. The SHA-256 of the certificate must be:
+- **Checksum:** download `SHA256SUMS.txt` from the same [release](https://github.com/agentram/xraykeeper-android/releases) into the folder of the APK and run `shasum -a 256 --check SHA256SUMS.txt` (macOS) or `sha256sum --check SHA256SUMS.txt` (Linux).
+- **Signature:** run `apksigner verify --print-certs xraykeeper-tunnel-android.apk`; `apksigner` is part of the Android SDK build tools. The SHA-256 of the certificate must be:
 
 ```text
 b58bb0b04098c0d2284ce467c84c99e6505aca51568f2122546299c256a4c4e5

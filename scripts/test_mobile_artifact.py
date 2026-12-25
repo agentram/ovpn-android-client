@@ -35,8 +35,8 @@ class MobileArtifactTests(unittest.TestCase):
         check(self.archive)
 
     def test_ios_verifies_both_versions_and_empty_account_defaults(self):
-        app = "O-Tunnel.app/Info.plist"
-        extension = "O-Tunnel.app/PlugIns/PacketTunnel.appex/Info.plist"
+        app = "XrayKeeperTunnel.app/Info.plist"
+        extension = "XrayKeeperTunnel.app/PlugIns/PacketTunnel.appex/Info.plist"
         info = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "4"}
         self.create({app: plistlib.dumps(info), extension: plistlib.dumps(info)})
         check(self.archive, "0.1.0", "4")

@@ -11,8 +11,8 @@ cd "$root"
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 17 installation}"
 core="$root/.build/core"
 android="$core/apps/android"
-version_code="${OVPN_ANDROID_VERSION_CODE:-4}"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/ovpn-android-check.XXXXXXXX")"
+version_code="${XRAYKEEPER_ANDROID_VERSION_CODE:-7}"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/xraykeeper-android-check.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -55,7 +55,7 @@ actionlint
 git archive HEAD | tar -xf - -C "$tmp"
 gitleaks dir "$tmp" --redact=100 --no-banner
 
-step "Prepare the pinned OVPN source"
+step "Prepare the pinned XrayKeeper source"
 python3 scripts/prepare_core.py
 
 step "Test the Go bridge and build both ABIs"
@@ -67,7 +67,7 @@ step "Scan dependencies"
 python3 -B scripts/audit_android_dependencies.py "$android"
 
 step "JVM tests, lint, debug APK and release bundle"
-(cd "$android" && OVPN_ANDROID_VERSION_CODE="$version_code" ./gradlew --no-daemon \
+(cd "$android" && XRAYKEEPER_ANDROID_VERSION_CODE="$version_code" ./gradlew --no-daemon \
   :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:bundleRelease)
 apk="$android/app/build/outputs/apk/debug/app-debug.apk"
 aab="$android/app/build/outputs/bundle/release/app-release.aab"
@@ -76,7 +76,7 @@ aab="$android/app/build/outputs/bundle/release/app-release.aab"
 step "Verify version and privacy of the artifacts"
 version="$(cat "$core/APP_VERSION")"
 analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.ovpn.tunnel.dev
+test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.xraykeeper.tunnel.dev
 test "$("$analyzer" manifest version-name "$apk")" = "$version"
 test "$("$analyzer" manifest version-code "$apk")" = "$version_code"
 python3 scripts/check_mobile_artifact.py "$apk" "$aab"
@@ -85,13 +85,13 @@ if [[ -n "${ANDROID_SERIAL:-}" ]]; then
   step "Go bridge tests on $ANDROID_SERIAL"
   scripts/bridge_device_test.sh
   step "Emulator journeys on $ANDROID_SERIAL"
-  (cd "$core" && OVPN_E2E_ANDROID_SERIAL="$ANDROID_SERIAL" OVPN_E2E_ANDROID_APK="$apk" \
+  (cd "$core" && XRAYKEEPER_E2E_ANDROID_SERIAL="$ANDROID_SERIAL" XRAYKEEPER_E2E_ANDROID_APK="$apk" \
     python3 -B tests/e2e/run.py android)
 else
   step "Skipping emulator journeys: set ANDROID_SERIAL to run them"
 fi
 
-step "Android checks passed for O Tunnel $version"
+step "Android checks passed for XrayKeeper Tunnel $version"
 
 if (( post_status )); then
   require_pr_head
@@ -101,6 +101,6 @@ if (( post_status )); then
   fi
   repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
   gh api "repos/$repo/statuses/$tested" -f state=success -f context=local/android \
-    -f description="Android checks passed for O Tunnel $version${ANDROID_SERIAL:+ with emulator journeys}" >/dev/null
+    -f description="Android checks passed for XrayKeeper Tunnel $version${ANDROID_SERIAL:+ with emulator journeys}" >/dev/null
   echo "Posted local/android success on $tested"
 fi

@@ -1,6 +1,6 @@
 # Contributing
 
-Use the [OVPN GitHub workflow](https://github.com/agentram/ovpn/blob/main/docs/github-workflow.md) for Issues, pull requests and reviews. Read the [architecture](docs/architecture.md) before you change code.
+Use the [XrayKeeper GitHub workflow](https://github.com/agentram/xraykeeper/blob/main/docs/github-workflow.md) for Issues, pull requests and reviews. Read the [architecture](docs/architecture.md) before you change code.
 
 Use Issues for reproducible bugs and feature requests. Use the private reporting
 process in [SECURITY.md](SECURITY.md) for security problems.

@@ -3,24 +3,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val defaultIpv4Only = providers.environmentVariable("OVPN_ANDROID_DEFAULT_IPV4_ONLY").orNull == "true"
+val defaultIpv4Only = providers.environmentVariable("XRAYKEEPER_ANDROID_DEFAULT_IPV4_ONLY").orNull == "true"
 val appVersion = rootProject.file("../../APP_VERSION").readText().trim()
 val coreCommit = rootProject.file("../../CORE_COMMIT").takeIf { it.isFile }?.readText()?.trim()
     ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: ""
-val appBuildNumber = providers.environmentVariable("OVPN_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "6"
+val appBuildNumber = providers.environmentVariable("XRAYKEEPER_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "7"
 val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }) {
-    "OVPN_ANDROID_VERSION_CODE must be a positive Android version code"
+    "XRAYKEEPER_ANDROID_VERSION_CODE must be a positive Android version code"
 }
 
 android {
-    namespace = "io.github.agentram.ovpn.tunnel"
+    namespace = "io.github.agentram.xraykeeper.tunnel"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "io.github.agentram.ovpn.tunnel"
+        applicationId = "io.github.agentram.xraykeeper.tunnel"
         minSdk = 29
         targetSdk = 36
         versionCode = appVersionCode
@@ -45,13 +45,13 @@ android {
 
     // CI and local development can build an unsigned release bundle. Upload
     // signing is enabled only when an external keystore is explicitly supplied.
-    val uploadStore = providers.environmentVariable("OVPN_ANDROID_KEYSTORE").orNull
+    val uploadStore = providers.environmentVariable("XRAYKEEPER_ANDROID_KEYSTORE").orNull
     if (uploadStore != null) {
         signingConfigs.create("upload") {
             storeFile = file(uploadStore)
-            storePassword = providers.environmentVariable("OVPN_ANDROID_STORE_PASSWORD").get()
-            keyAlias = providers.environmentVariable("OVPN_ANDROID_KEY_ALIAS").get()
-            keyPassword = providers.environmentVariable("OVPN_ANDROID_KEY_PASSWORD").get()
+            storePassword = providers.environmentVariable("XRAYKEEPER_ANDROID_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("XRAYKEEPER_ANDROID_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("XRAYKEEPER_ANDROID_KEY_PASSWORD").get()
         }
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("upload")
     }

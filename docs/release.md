@@ -3,7 +3,7 @@
 For maintainers and contributors. To build the app for yourself, see [build from source](build.md).
 
 `VERSION` is the application version. Keep it aligned with the first numbered
-changelog entry and the README. The pinned OVPN core has its own version. The signing workflow requires the SHA of a published stable core tag.
+changelog entry and the README. The pinned XrayKeeper core has its own version. The signing workflow requires the SHA of a published stable core tag.
 
 ## Checks
 
@@ -38,8 +38,8 @@ development APK:
 
 ```sh
 cd .build/core
-OVPN_E2E_ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the emulator serial}" \
-  OVPN_E2E_ANDROID_APK="$PWD/apps/android/app/build/outputs/apk/debug/app-debug.apk" \
+XRAYKEEPER_E2E_ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the emulator serial}" \
+  XRAYKEEPER_E2E_ANDROID_APK="$PWD/apps/android/app/build/outputs/apk/debug/app-debug.apk" \
   python3 -B tests/e2e/run.py android
 ```
 
@@ -73,27 +73,27 @@ preserve app data, use a consistent signer.
 
 | Input | Where it belongs |
 | --- | --- |
-| `OVPN_ANDROID_VERSION_CODE` | GitHub Actions variable. A development build has a default. Give every published APK or bundle a higher value than the one before. |
+| `XRAYKEEPER_ANDROID_VERSION_CODE` | GitHub Actions variable. A development build has a default. Give every published APK or bundle a higher value than the one before. |
 | Signing material (Android upload keystore and passwords) | Environment Secrets for a trusted, signed release job. Import into temporary storage and clean up after signing. |
 | Private endpoints, VPN keys, activation codes, and device receipts | Server-side or provisioned to the intended user at runtime. Keep them out of build inputs, app bundles, logs, and fixtures. |
 
 Development builds require no signing or service secrets. When creating a
 signed distribution job, restrict its dedicated `release` Environment to the intended release
 branches or tags. It currently permits `main`. Separate it from PR code and
-caches. Upload only the resulting package. The development APK uses the separate `io.github.agentram.ovpn.tunnel.dev`
+caches. Upload only the resulting package. The development APK uses the separate `io.github.agentram.xraykeeper.tunnel.dev`
 application ID.
-The production package keeps its original ID and encrypted storage.
+The production package keeps its ID and encrypted storage from one version to the next.
 
 The APK in GitHub Releases is built from the commit of its tag and signed on the
 maintainer's computer; the signing key is not on GitHub. The release has the APK,
 `SHA256SUMS.txt` and the fingerprint of the certificate. Every release needs a
-higher `OVPN_ANDROID_VERSION_CODE` and the same key: Android refuses an update
+higher `XRAYKEEPER_ANDROID_VERSION_CODE` and the same key: Android refuses an update
 signed with another one.
 
 The manual **Sign Android distribution** workflow is for a key kept on GitHub. It runs on `main` in the
 `release` environment. Supply the original distribution keystore via
-`OVPN_ANDROID_KEYSTORE_B64` and the store password, key alias and key password
-as separate Environment Secrets. Set `OVPN_ANDROID_SIGNER_SHA256` to the public
+`XRAYKEEPER_ANDROID_KEYSTORE_B64` and the store password, key alias and key password
+as separate Environment Secrets. Set `XRAYKEEPER_ANDROID_SIGNER_SHA256` to the public
 certificate fingerprint as 64 hexadecimal digits. The workflow checks the
 signer and uploads signed packages. It does not publish them to a store.
 

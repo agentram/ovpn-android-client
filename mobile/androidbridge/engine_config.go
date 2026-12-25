@@ -11,14 +11,14 @@ import (
 	"github.com/xtls/xray-core/infra/conf"
 	vless "github.com/xtls/xray-core/proxy/vless/outbound"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 // buildEngineConfig turns a client configuration and optional inbounds into the
 // configuration of the engine.
 //
 // Xray refuses to build VLESS without TLS or VLESS Encryption for a public server.
-// OVPN offers plain XHTTP as the last fallback for networks that block everything
+// XrayKeeper offers plain XHTTP as the last fallback for networks that block everything
 // else, so the outbound is built for a private placeholder and gets the address of
 // the server afterwards. All other checks of the engine apply.
 func buildEngineConfig(cfg clientcfg.Config, inbounds string) (*core.Config, error) {

@@ -28,12 +28,12 @@
 
 - Another VPN app took over, or the VPN permission was removed. Connect again.
 - Your access ended or the traffic limit is reached.
-- The phone stops apps to save power. Allow O Tunnel to work in the background in the phone's battery settings.
+- The phone stops apps to save power. Allow XrayKeeper Tunnel to work in the background in the phone's battery settings.
 
 ## Ask for help
 
 Make a [diagnostic report](guide.md#something-not-working) and send it to the person who runs your server.
 
-If the app itself is wrong, open a [bug report](https://github.com/agentram/ovpn-android-client/issues/new/choose) with the app version, the Android version and the steps. Do not attach your QR code, code, link or the diagnostic report.
+If the app itself is wrong, open a [bug report](https://github.com/agentram/xraykeeper-android/issues/new/choose) with the app version, the Android version and the steps. Do not attach your QR code, code, link or the diagnostic report.
 
-Do you run the server? See the [server troubleshooting guide](https://github.com/agentram/ovpn/blob/main/docs/troubleshooting.md).
+Do you run the server? See the [server troubleshooting guide](https://github.com/agentram/xraykeeper/blob/main/docs/troubleshooting.md).
