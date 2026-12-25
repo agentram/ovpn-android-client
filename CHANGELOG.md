@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- O Tunnel is now XrayKeeper Tunnel, with a new icon. Links, QR codes and subscriptions work as before.
+- The application ID changed, so Android installs this version next to O Tunnel. Add your subscription once in the new app, check that it connects, then uninstall the old one.
+- Build with XrayKeeper Core 2.1.0. The VPN engine is the same as in 0.5.4.
+
 ## 0.5.4
 
 - This is the first release with a signed APK that you can download and install.
