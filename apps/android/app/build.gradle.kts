@@ -7,7 +7,7 @@ val defaultIpv4Only = providers.environmentVariable("XRAYKEEPER_ANDROID_DEFAULT_
 val appVersion = rootProject.file("../../APP_VERSION").readText().trim()
 val coreCommit = rootProject.file("../../CORE_COMMIT").takeIf { it.isFile }?.readText()?.trim()
     ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: ""
-val appBuildNumber = providers.environmentVariable("XRAYKEEPER_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "6"
+val appBuildNumber = providers.environmentVariable("XRAYKEEPER_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "7"
 val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }) {
     "XRAYKEEPER_ANDROID_VERSION_CODE must be a positive Android version code"
 }
