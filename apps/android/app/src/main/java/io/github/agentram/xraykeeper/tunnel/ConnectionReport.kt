@@ -13,7 +13,7 @@ import org.json.JSONObject
 import javax.net.ssl.SSLException
 
 internal enum class ConnectionNetwork { Wifi, Mobile, Wired, Unknown }
-internal enum class ReportTransport { Tls, Reality, XhttpPlain, XhttpEncrypted, Unknown }
+internal enum class ReportTransport { Tls, Reality, XhttpPlain, XhttpEncrypted, XhttpReality, Hysteria2, Unknown }
 internal enum class ReportStage { State, Tun, EndpointDns, Engine, Https, Restart }
 internal enum class RestartReason { ProfileChanged, NetworkSelected, NetworkChanged, NetworkLost, ManualRetry, SettingsChanged, CheckFailed }
 internal enum class ReportIp { IPv4, IPv6 }
@@ -60,6 +60,8 @@ internal fun reportTransport(transport: String?, link: String?) = when (transpor
         link.substringBefore('#').substringAfter('?', "").split('&').contains("encryption=none") -> ReportTransport.XhttpPlain
         else -> ReportTransport.XhttpEncrypted
     }
+    "xhttp-reality" -> ReportTransport.XhttpReality
+    "hysteria2" -> ReportTransport.Hysteria2
     else -> ReportTransport.Unknown
 }
 

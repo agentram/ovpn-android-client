@@ -60,6 +60,9 @@ class ConnectionPolicyTest {
         assertEquals("server_unreachable", probeFailure(diag("{}"), false))
         assertEquals("socket_protection", probeFailure(diag("""{"socket_protection":1}"""), false))
         assertEquals("socket_protection", probeFailure(diag("""{"connected":1}"""), true))
+        assertEquals("server_unreachable", probeFailure(diag("""{"opened":1}"""), false))
+        assertEquals("probe_failed",
+            probeFailure("""{"sessions":[{"carrierDials":{"opened":1},"firstResponseMs":40}]}""", false))
         assertEquals("probe_failed", probeFailure("", false))
         assertEquals("probe_failed", probeFailure("""{"sessions":[]}""", false))
     }
@@ -96,6 +99,13 @@ class ConnectionPolicyTest {
         val primary = Profile("a", "Primary", "h", "reality", "vless://a")
         assertEquals("e", nextProfile(listOf(primary, plain, encrypted), "a")?.id)
         assertEquals("p", nextProfile(listOf(primary, plain), "a")?.id)
+        val reality = Profile("r", "Reality", "h", "xhttp-reality", "vless://r?encryption=none&security=reality&type=xhttp")
+        val hysteria = Profile("y", "Quick", "h", "hysteria2", "hysteria2://y@h:443/?sni=h&alpn=h3")
+        assertEquals("r", nextProfile(listOf(primary, plain, reality), "a")?.id)
+        assertFalse(reality.unencrypted)
+        assertFalse(hysteria.unencrypted)
+        assertEquals(ReportTransport.XhttpReality, reportTransport(reality.transport, reality.link))
+        assertEquals(ReportTransport.Hysteria2, reportTransport(hysteria.transport, hysteria.link))
         assertTrue(plain.unencrypted)
         assertFalse(encrypted.unencrypted)
     }

@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -23,7 +24,12 @@ const (
 	maxImportBytes = 1 << 20
 	maxProfiles    = 256
 	maxLinkBytes   = 8192
+
+	transportXHTTPReality = "xhttp-reality"
+	transportHysteria2    = "hysteria2"
 )
+
+var linkScheme = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]{0,31})://`)
 
 type profile struct {
 	ID        string `json:"id,omitempty"`
@@ -94,12 +100,24 @@ func inspect(input string) inspection {
 
 func parseLink(link string) (profile, clientcfg.Config) {
 	invalid := profile{Issue: "invalid_profile"}
-	if len(link) > maxLinkBytes || !utf8.ValidString(link) || strings.ContainsFunc(link, unicode.IsSpace) {
+	scheme := ""
+	if match := linkScheme.FindStringSubmatch(link); match != nil {
+		scheme = strings.ToLower(match[1])
+	}
+	switch scheme {
+	case "vless":
+	case "hysteria2", "hy2":
+		return parseHysteria2(link)
+	case "":
+		return invalid, clientcfg.Config{}
+	default:
+		return otherProfile(scheme, link), clientcfg.Config{}
+	}
+	if !cleanLink(link) {
 		return invalid, clientcfg.Config{}
 	}
 	u, err := url.Parse(link)
-	if err != nil || u.Scheme != "vless" || u.User == nil || u.Path != "" ||
-		!validHost(u.Hostname()) {
+	if err != nil || u.User == nil || u.Path != "" || !validHost(u.Hostname()) {
 		return invalid, clientcfg.Config{}
 	}
 	if _, set := u.User.Password(); set {
@@ -109,30 +127,25 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	if err != nil || id == uuid.Nil {
 		return invalid, clientcfg.Config{}
 	}
-	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
+	q, ok := linkQuery(u)
+	if !ok {
 		return invalid, clientcfg.Config{}
-	}
-	for _, values := range q {
-		if len(values) != 1 || strings.ContainsFunc(values[0], unicode.IsControl) {
-			return invalid, clientcfg.Config{}
-		}
 	}
 	network, security := q.Get("type"), q.Get("security")
 	if network == "" || security == "" || q.Get("encryption") == "" {
 		return invalid, clientcfg.Config{}
 	}
-	item := profile{Name: displayName(u.Fragment), Host: u.Hostname(), Transport: "unsupported"}
-	if item.Name == "" {
-		item.Name = item.Host
-	}
+	item := linkProfile(u)
 	switch network {
 	case "xhttp":
-		// XrayKeeper serves XHTTP without TLS, either with VLESS Encryption or, as a fallback for
+		// XrayKeeper serves XHTTP behind REALITY, with VLESS Encryption or, as a fallback for
 		// networks that block other profiles, without any encryption.
-		if !supportedXHTTP(q) {
+		switch {
+		case !supportedXHTTP(q):
 			item.Issue = "unsupported_profile"
-		} else {
+		case security == "reality":
+			item.Transport = transportXHTTPReality
+		default:
 			item.Transport = "xhttp"
 		}
 	case "tcp":
@@ -214,6 +227,107 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	return item, cfg
 }
 
+func cleanLink(link string) bool {
+	return len(link) <= maxLinkBytes && utf8.ValidString(link) && !strings.ContainsFunc(link, unicode.IsSpace)
+}
+
+func linkProfile(u *url.URL) profile {
+	item := profile{Name: displayName(u.Fragment), Host: u.Hostname(), Transport: "unsupported"}
+	if item.Name == "" {
+		item.Name = item.Host
+	}
+	return item
+}
+
+// otherProfile is a row of a type that only other apps know. It is skipped and the rest is kept.
+func otherProfile(scheme, link string) profile {
+	_, label, _ := strings.Cut(link, "#")
+	if decoded, err := url.PathUnescape(label); err == nil {
+		label = decoded
+	}
+	item := profile{Name: displayName(label), Transport: "unsupported", Issue: "unsupported_profile"}
+	if item.Name == "" {
+		item.Name = scheme
+	}
+	return item
+}
+
+// linkQuery reads the parameters of a link, each of them given once.
+func linkQuery(u *url.URL) (url.Values, bool) {
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return nil, false
+	}
+	for _, values := range q {
+		if len(values) != 1 || strings.ContainsFunc(values[0], unicode.IsControl) {
+			return nil, false
+		}
+	}
+	return q, true
+}
+
+// hasUUID reports whether the user part of a link is a UUID, also when the rest is broken.
+func hasUUID(link string) bool {
+	_, rest, _ := strings.Cut(link, "://")
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		rest = rest[:end]
+	}
+	user, _, found := strings.Cut(rest, "@")
+	return found && len(user) == 36 && uuid.Validate(user) == nil
+}
+
+// parseHysteria2 accepts the links that XrayKeeper makes: the user is a UUID and there are no
+// other parameters than the name of the server and the protocol. Links with a password,
+// obfuscation or an unchecked certificate come from another server and are skipped.
+func parseHysteria2(link string) (profile, clientcfg.Config) {
+	invalid := profile{Issue: "invalid_profile"}
+	u, err := url.Parse(link)
+	// Other servers write a list of ports into the address, which does not parse.
+	if !hasUUID(link) || err != nil {
+		return otherProfile(transportHysteria2, link), clientcfg.Config{}
+	}
+	for key := range u.Query() {
+		if key != "sni" && key != "alpn" {
+			return otherProfile(transportHysteria2, link), clientcfg.Config{}
+		}
+	}
+	if !cleanLink(link) || u.Path != "" && u.Path != "/" || !validHost(u.Hostname()) {
+		return invalid, clientcfg.Config{}
+	}
+	port, err := strconv.ParseUint(u.Port(), 10, 16)
+	if err != nil || port == 0 {
+		return invalid, clientcfg.Config{}
+	}
+	q, ok := linkQuery(u)
+	if !ok {
+		return invalid, clientcfg.Config{}
+	}
+	item := linkProfile(u)
+	item.Issue = "unsupported_profile"
+	id, err := uuid.Parse(u.User.Username())
+	if err != nil || id == uuid.Nil || q.Get("alpn") != "h3" || !q.Has("sni") {
+		return item, clientcfg.Config{}
+	}
+	if !validHost(q.Get("sni")) || net.ParseIP(q.Get("sni")) != nil {
+		return invalid, clientcfg.Config{}
+	}
+	q.Set("sni", strings.ToLower(q.Get("sni")))
+	canonical := url.URL{Scheme: "hysteria2", User: url.User(id.String()), Path: "/", RawQuery: q.Encode(),
+		Host: net.JoinHostPort(strings.ToLower(u.Hostname()), strconv.FormatUint(port, 10))}
+	cfg, err := clientcfg.FromLink(canonical.String())
+	if err != nil {
+		// This Core does not know the profile yet.
+		return item, clientcfg.Config{}
+	}
+	if _, err := buildEngineConfig(cfg, ""); err != nil {
+		return invalid, clientcfg.Config{}
+	}
+	// Saved profiles are found by this ID, so it does not follow the engine configuration.
+	key := sha256.Sum256([]byte(canonical.String()))
+	item.ID, item.Transport, item.Issue, item.Link = hex.EncodeToString(key[:]), transportHysteria2, "", link
+	return item, cfg
+}
+
 // profileID identifies the connection settings of a profile. Apps store it with the
 // saved profiles and the selected one, so it must not follow the format of the engine
 // configuration: it is still taken from the nested form that Core used before 1.22.0.
@@ -239,11 +353,14 @@ func profileID(cfg clientcfg.Config) (string, error) {
 var xhttpModes = map[string]bool{"": true, "auto": true, "packet-up": true, "stream-up": true, "stream-one": true}
 
 func supportedXHTTP(q url.Values) bool {
-	if q.Get("security") != "none" || !xhttpModes[q.Get("mode")] || !strings.HasPrefix(q.Get("path"), "/") ||
+	security := q.Get("security")
+	if security != "none" && security != "reality" || !xhttpModes[q.Get("mode")] || !strings.HasPrefix(q.Get("path"), "/") ||
 		(q.Get("headerType") != "" && q.Get("headerType") != "none") {
 		return false
 	}
 	switch encryption, flow := q.Get("encryption"), q.Get("flow"); {
+	case security == "reality":
+		return encryption == "none" && flow == ""
 	case encryption == "none":
 		return flow == ""
 	case strings.HasPrefix(encryption, "mlkem768x25519plus."):

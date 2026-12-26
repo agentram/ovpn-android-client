@@ -15,7 +15,7 @@ from urllib.request import build_opener, ProxyHandler, Request
 
 ROOT = Path(__file__).resolve().parents[2]
 HTTP = build_opener(ProxyHandler({}))
-PRIVATE = re.compile(r'(?i)vless://|ot1:|fixture-private-marker|11111111-1111-4111-8111-')
+PRIVATE = re.compile(r'(?i)(?:vless|hysteria2|hy2)://|ot1:|fixture-private-marker|11111111-1111-4111-8111-')
 PORT_TIMEOUT = 15
 
 

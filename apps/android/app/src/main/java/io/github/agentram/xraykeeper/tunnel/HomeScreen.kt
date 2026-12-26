@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -296,7 +297,7 @@ private fun ProfileChip(profile: Profile, active: Boolean, enabled: Boolean, cli
 @Composable
 internal fun ProblemCard(
     visible: Boolean, look: Look, reason: String?, note: String?, next: Profile?, working: Boolean,
-    tryNext: (Profile) -> Unit, retry: () -> Unit,
+    tryNext: (Profile) -> Unit, findBest: (() -> Unit)?, retry: () -> Unit,
 ) {
     AnimatedVisibility(visible, enter = fadeIn(tween(200)) + expandVertically(), exit = fadeOut(tween(150)) + shrinkVertically()) {
         val tokens = LocalTokens.current
@@ -310,6 +311,11 @@ internal fun ProblemCard(
                     if (next != null) {
                         Button(onClick = { tryNext(next) }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.try_profile, next.name))
+                        }
+                    }
+                    if (findBest != null) {
+                        OutlinedButton(onClick = findBest, enabled = !working, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.find_best))
                         }
                     }
                     TextButton(onClick = retry, enabled = !working, modifier = Modifier.heightIn(min = 48.dp)) {

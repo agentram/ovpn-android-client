@@ -22,6 +22,7 @@ class MobileArtifactTests(unittest.TestCase):
         cases = [
             ("assets/upload.jks", b"signing data"),
             ("lib/arm64-v8a/libcore.so", b"vless://" + b"0" * 36 + b"@fixture.example.test:443"),
+            ("assets/fixture.txt", b"hysteria2://" + b"0" * 36 + b"@fixture.example.test:443"),
             ("assets/fixture.txt", b"OT1:" + b"https://fixture.example.test#" + b"A" * 43),
         ]
         for name, data in cases:

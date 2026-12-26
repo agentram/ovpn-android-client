@@ -12,9 +12,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -70,6 +73,23 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
     private val mutableCollect = MutableStateFlow(CollectState())
     val collect = mutableCollect.asStateFlow()
     private val collectFinish = MutableStateFlow(false)
+
+    private val vpnUse = tunnel.map { it.use }.stateIn(viewModelScope, SharingStarted.Eagerly, tunnel.value.use)
+    private val search = ConnectionSearch(viewModelScope, vpnUse, ::carrier) { profile, carrier -> checkProfile(carrier, profile) }
+    val best = search.state
+    private val offers = LinkOffers(viewModelScope, mutable)
+    val offer = offers.state
+
+    /** Checks the connections in use. A VPN that is on keeps running; if it or the network changes, the check ends. */
+    fun findBest() = search.start(library.value?.alternatives.orEmpty())
+
+    fun stopSearch() = search.stop()
+
+    private fun carrier(): Carrier? {
+        if (tunnel.value.profileId != null) return TunnelRuntime.carrier
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        return cm.activeNetwork?.let { network -> Carrier(network) { true } }
+    }
 
     fun finishCollecting() { collectFinish.value = true }
 
@@ -212,7 +232,10 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch { offers.follow(openedLinks) }
+    }
 
     fun load() = operate("storage_failed") { store.load(); updater.schedule(); WorkState() }
 
@@ -241,6 +264,12 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         val preview = decodePreview(Androidbridge.inspect(data), url?.toString())
         TunnelRuntime.importRejected = preview.rejected
         WorkState(preview = preview.copy(download = download))
+    }
+
+    fun answerOffer(add: Boolean) {
+        if (add && work.value.working) return
+        val url = offers.take()
+        if (add && url != null) preview(url.toString())
     }
 
     fun retrySetup() = operate("storage_failed") {

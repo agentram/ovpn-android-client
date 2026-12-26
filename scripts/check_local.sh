@@ -11,7 +11,7 @@ cd "$root"
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 17 installation}"
 core="$root/.build/core"
 android="$core/apps/android"
-version_code="${XRAYKEEPER_ANDROID_VERSION_CODE:-7}"
+version_code="${XRAYKEEPER_ANDROID_VERSION_CODE:-10}"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/xraykeeper-android-check.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 
@@ -50,6 +50,7 @@ base="$(scripts/release_base_version.sh)"
 python3 -B scripts/check_release_metadata.py ${base:+--base-version "$base"}
 python3 -B scripts/test_release_base_version.py
 python3 -B scripts/test_mobile_artifact.py
+python3 -B scripts/test_split_apks.py
 python3 -B tests/e2e/test_android.py
 actionlint
 git archive HEAD | tar -xf - -C "$tmp"
@@ -80,6 +81,13 @@ test "$("$analyzer" manifest application-id "$apk")" = io.github.agentram.xrayke
 test "$("$analyzer" manifest version-name "$apk")" = "$version"
 test "$("$analyzer" manifest version-code "$apk")" = "$version_code"
 python3 scripts/check_mobile_artifact.py "$apk" "$aab"
+
+step "Build the smaller APKs"
+split_code=$(( version_code * 10 ))
+(cd "$android" && XRAYKEEPER_ANDROID_VERSION_CODE="$split_code" XRAYKEEPER_ANDROID_SPLIT_APKS=true \
+  ./gradlew --no-daemon :app:assembleRelease)
+splits="$(python3 -B scripts/check_split_apks.py "$android/app/build/outputs/apk/release" "$split_code")"
+while read -r split; do python3 scripts/check_mobile_artifact.py "$split"; done <<< "$splits"
 
 if [[ -n "${ANDROID_SERIAL:-}" ]]; then
   step "Go bridge tests on $ANDROID_SERIAL"

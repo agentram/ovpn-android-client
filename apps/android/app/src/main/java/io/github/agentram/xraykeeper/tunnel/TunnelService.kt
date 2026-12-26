@@ -63,6 +63,8 @@ internal object TunnelRuntime {
     // Read by the report on another thread; written by the service and import flows.
     @Volatile var alwaysOn: Boolean? = null
     @Volatile var lockdown: Boolean? = null
+    /** Where a check of other profiles goes while the VPN is on; null without a VPN or a network. */
+    @Volatile var carrier: Carrier? = null
     @Volatile var importRejected: List<RejectedProfile> = emptyList()
 
     fun nextEngineRun(): Int = ++engineRun
@@ -290,6 +292,7 @@ class TunnelService : VpnService() {
         if (best == previous) return
         val previousNetwork = TunnelRuntime.state.value.network
         selectedNetwork = best
+        TunnelRuntime.carrier = best?.let { Carrier(it, ::protect) }
         val reason = when {
             previous == null -> RestartReason.NetworkSelected
             previous !in networks -> RestartReason.NetworkLost
@@ -365,16 +368,8 @@ class TunnelService : VpnService() {
 
     private suspend fun runTunnel(profile: Profile, fd: Int, network: Network, mode: Mode, track: (Mode) -> Unit) {
         val blocked = AtomicBoolean(false)
-        val protector = SocketProtector { socket ->
-            val allowed = runCatching {
-                protect(socket) && ParcelFileDescriptor.fromFd(socket).use {
-                    network.bindSocket(it.fileDescriptor)
-                    true
-                }
-            }.getOrDefault(false)
-            if (!allowed) blocked.set(true)
-            allowed
-        }
+        val carrier = Carrier(network, ::protect)
+        val protector = SocketProtector { socket -> carrier.protect(socket).also { if (!it) blocked.set(true) } }
         var current = mode
         var quiet = false
         while (true) {
@@ -554,6 +549,7 @@ class TunnelService : VpnService() {
         active = null
         networks.clear()
         selectedNetwork = null
+        TunnelRuntime.carrier = null
     }
 
     private fun status(phase: Phase, issue: String? = null, checked: Boolean? = null) {

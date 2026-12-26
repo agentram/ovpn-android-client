@@ -14,6 +14,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.Proxy
 import java.net.URI
+import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -33,6 +34,19 @@ internal fun subscriptionUrl(input: String): HttpUrl? {
     ) return null
     return input.toHttpUrlOrNull()
 }
+
+private const val OFFER = "xraykeeper://add?url="
+
+/** The subscription in a link from the access page. It has to pass the same checks as a pasted one. */
+internal fun offeredUrl(link: String): HttpUrl? {
+    if (!link.startsWith(OFFER) || link.length > OFFER.length + 3 * 8192) return null
+    val value = link.removePrefix(OFFER)
+    if (value.any { it == '&' || it == '#' }) return null
+    return runCatching { URLDecoder.decode(value, "UTF-8") }.getOrNull()?.let(::subscriptionUrl)
+}
+
+/** The server that a link belongs to, as people should compare it. */
+internal val HttpUrl.server get() = if (port == 443) host else "$host:$port"
 
 internal data class InviteCode(val origin: HttpUrl, val secret: String) {
     fun deviceUrl(session: String): HttpUrl {
@@ -67,13 +81,17 @@ internal class SubscriptionClient(transport: OkHttpClient = OkHttpClient()) {
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    // The server leaves Hysteria2 out for an app that does not name it.
+    private fun subscriptionRequest(url: HttpUrl) = Request.Builder().url(url)
+        .header("Cache-Control", "no-store").header("Accept", "text/plain; links=hysteria2").build()
+
     suspend fun fetch(url: HttpUrl): String = execute(
-        Request.Builder().url(url).header("Cache-Control", "no-store").header("Accept", "text/plain").build(),
+        subscriptionRequest(url),
         ::readSubscription,
     )
 
     suspend fun download(url: HttpUrl): SubscriptionDownload = execute(
-        Request.Builder().url(url).header("Cache-Control", "no-store").header("Accept", "text/plain").build(),
+        subscriptionRequest(url),
     ) { response ->
         val state = response.header("OVPN-Subscription-State")
         val text = when {

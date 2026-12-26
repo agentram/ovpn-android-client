@@ -90,6 +90,20 @@ maintainer's computer; the signing key is not on GitHub. The release has the APK
 higher `XRAYKEEPER_ANDROID_VERSION_CODE` and the same key: Android refuses an update
 signed with another one.
 
+With `XRAYKEEPER_ANDROID_SPLIT_APKS=true` the build also makes a smaller APK for each
+processor type. The version code of the release is then a multiple of 10:
+
+| APK | Version code | For |
+| --- | --- | --- |
+| `app-universal-release.apk` | code | Every supported phone |
+| `app-arm64-v8a-release.apk` | code + 1 | Almost all phones |
+| `app-x86_64-release.apk` | code + 2 | Emulators and some Chromebooks |
+
+Check them with `python3 scripts/check_split_apks.py <folder> <code>`. All have the same
+application ID and key, so each updates the others and keeps the access. A smaller APK
+installs over the universal one of the same release. Going back to the universal APK works
+with the next release, because Android refuses a lower version code.
+
 The manual **Sign Android distribution** workflow is for a key kept on GitHub. It runs on `main` in the
 `release` environment. Supply the original distribution keystore via
 `XRAYKEEPER_ANDROID_KEYSTORE_B64` and the store password, key alias and key password

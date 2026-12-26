@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.net.InetAddress
+import java.net.URLEncoder
 import org.json.JSONObject
 
 class SubscriptionsTest {
@@ -25,9 +26,30 @@ class SubscriptionsTest {
         )) assertNull(subscriptionUrl(url))
     }
 
+    @Test fun readsTheLinkOfTheAccessPage() {
+        fun offer(url: String) = offeredUrl("xraykeeper://add?url=" + URLEncoder.encode(url, "UTF-8"))
+        val url = offer("https://example.test:8443/sub/token?a=1&b=%20")
+        assertEquals("https://example.test:8443/sub/token?a=1&b=%20", url.toString())
+        assertEquals("example.test:8443", url?.server)
+        assertEquals("example.test", offer("https://example.test/sub/token")?.server)
+        assertEquals("xn--e1afmkfd.example.test", offer("https://xn--e1afmkfd.example.test/sub")?.server)
+        for (other in listOf(
+            "http://example.test/sub/token", "https://user@example.test/", "https://example.test/#secret", "vless://fixture",
+            "OT1:https://example.test#secret", "xraykeeper://add?url=https://example.test/", "file:///data", "", " https://example.test/",
+        )) assertNull(other, offer(other))
+        for (link in listOf(
+            "xraykeeper://add", "xraykeeper://add?url=", "xraykeeper://other?url=https%3A%2F%2Fexample.test%2F",
+            "xraykeeper://add?url=https%3A%2F%2Fexample.test%2F&url=https%3A%2F%2Fother.example.test%2F",
+            "xraykeeper://add?url=https%3A%2F%2Fexample.test%2F#more", "xraykeeper://add?name=x&url=https%3A%2F%2Fexample.test%2F",
+            "xraykeeper://add?url=%zz", "https://example.test/sub/token",
+            "xraykeeper://add?url=https%3A%2F%2Fexample.test%2F" + "a".repeat(8192),
+        )) assertNull(link, offeredUrl(link))
+    }
+
     @Test fun readsACompleteHttpsSubscription() = https { server, url, client ->
         server.enqueue(MockResponse().setBody("fixture"))
         assertEquals("fixture", runBlocking { client.fetch(url) })
+        assertEquals("text/plain; links=hysteria2", server.takeRequest().getHeader("Accept"))
     }
 
     @Test fun reportsRedirectWithoutFollowingIt() = https { server, url, client ->

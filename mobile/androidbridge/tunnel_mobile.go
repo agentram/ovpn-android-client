@@ -12,7 +12,6 @@ import (
 	"time"
 
 	xlog "github.com/xtls/xray-core/common/log"
-	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/platform"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/transport/internet"
@@ -22,8 +21,10 @@ import (
 	_ "github.com/xtls/xray-core/app/log"
 	_ "github.com/xtls/xray-core/app/proxyman/inbound"
 	_ "github.com/xtls/xray-core/app/proxyman/outbound"
+	_ "github.com/xtls/xray-core/proxy/hysteria"
 	_ "github.com/xtls/xray-core/proxy/tun"
 	_ "github.com/xtls/xray-core/proxy/vless/outbound"
+	_ "github.com/xtls/xray-core/transport/internet/hysteria"
 	_ "github.com/xtls/xray-core/transport/internet/raw"
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 )
@@ -32,7 +33,6 @@ var (
 	tunnelMu     sync.Mutex
 	engine       *core.Instance
 	tunnelFD     = -1
-	dialer       protectedDialer
 	engineCancel context.CancelFunc
 )
 
@@ -99,13 +99,9 @@ func Start(link, endpointIP string, fd int32, protector SocketProtector) (code s
 	observeOutbound(engine, engineDiag)
 	ctx, cancel := context.WithCancel(context.Background())
 	engineCancel = cancel
-	dialer.mu.Lock()
-	dialer.engine = engine
-	dialer.target = &dialTarget{
-		address:   xnet.TCPDestination(xnet.IPAddress(ip), xnet.Port(port)),
-		protector: protector, ctx: ctx, trace: traceDial,
-	}
-	dialer.mu.Unlock()
+	dialer.allow(engine, &dialTarget{
+		address: serverAddress(item, ip, port), protector: protector, ctx: ctx, diag: engineDiag, trace: traceDial,
+	})
 	if err := engine.Start(); err != nil {
 		stopLocked()
 		return "engine_start"
@@ -133,14 +129,12 @@ func Stop() {
 
 func stopLocked() {
 	stopTunnelTrace()
-	dialer.mu.Lock()
 	if engineCancel != nil {
 		engineCancel()
 		engineCancel = nil
 	}
-	dialer.target, dialer.engine = nil, nil
-	dialer.mu.Unlock()
 	if engine != nil {
+		dialer.forget(engine)
 		_ = engine.Close()
 		engine = nil
 	}

@@ -50,7 +50,7 @@
     <string name="invalid_url">Check the access link and try again.</string>
     <string name="invalid_import">Check the code, link or QR image and try again.</string>
     <string name="invalid_profile">This profile could not be opened.</string>
-    <string name="unsupported_profile">This profile is unavailable in this app.</string>
+    <string name="unsupported_profile">This version of the app does not support this connection. It is skipped.</string>
     <string name="xhttp_deferred">This type of connection is unavailable.</string>
     <string name="xhttp_unencrypted">This connection does not meet the encryption requirements.</string>
     <string name="no_compatible">No available profiles. Ask for a different code or link.</string>
@@ -159,4 +159,26 @@
     <string name="paste_code_or_link">Paste code or link</string>
     <string name="theme_phone">Same as phone</string>
     <string name="plain_switch">This profile is not encrypted: your provider and network can see which sites you open. Switch anyway?</string>
+    <string name="find_best">Find the best connection</string>
+    <string name="best_intro">Each connection opens a test page, one after another. Nothing changes until you choose one.</string>
+    <string name="best_progress">Checked %1$d of %2$d</string>
+    <string name="best_pick">Tap a connection to use it.</string>
+    <string name="best_none">No connection works on this network. Try another network or ask the person who gave you access.</string>
+    <string name="best_stopped">The check was stopped.</string>
+    <string name="best_again">Check again</string>
+    <string name="best_row">Connection %1$d</string>
+    <string name="best_waiting">Waiting</string>
+    <string name="best_checking">Checking…</string>
+    <string name="best_failed">Does not work</string>
+    <string name="speed_fast">Fast · %1$d ms</string>
+    <string name="speed_normal">Normal · %1$d ms</string>
+    <string name="speed_slow">Slow · %1$d ms</string>
+    <string name="offer_title">Add this access?</string>
+    <string name="offer_body">A link asks to add access from this server:</string>
+    <string name="offer_warning">Continue only if you know the person who runs this server. They will carry your traffic.</string>
+    <string name="subscription_skipped">Skipped connections that this version of the app does not support: %1$d</string>
+    <string name="best_plain">The encrypted connections do not work on this network. You can use an unencrypted one: your provider and network will see which sites you open.</string>
+    <string name="best_not_checked">Not checked</string>
+    <string name="preview_server">Server: %1$s</string>
+    <string name="best_interrupted">The check stopped because the network or the VPN changed. Wait until the connection is back and check again.</string>
 </resources>

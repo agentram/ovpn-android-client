@@ -50,7 +50,7 @@
     <string name="invalid_url">Проверьте ссылку и попробуйте снова.</string>
     <string name="invalid_import">Проверьте код, ссылку или QR и попробуйте снова.</string>
     <string name="invalid_profile">Не удалось открыть профиль.</string>
-    <string name="unsupported_profile">Этот профиль недоступен в приложении.</string>
+    <string name="unsupported_profile">Эта версия приложения не поддерживает такое подключение. Оно пропущено.</string>
     <string name="xhttp_deferred">Этот тип подключения пока недоступен.</string>
     <string name="xhttp_unencrypted">Этот профиль не поддерживает нужное шифрование.</string>
     <string name="no_compatible">Нет доступных профилей. Попросите другой код или ссылку.</string>
@@ -159,4 +159,26 @@
     <string name="paste_code_or_link">Вставить код или ссылку</string>
     <string name="theme_phone">Как на телефоне</string>
     <string name="plain_switch">Этот профиль без шифрования: провайдер и сеть увидят, какие сайты вы открываете. Всё равно переключить?</string>
+    <string name="find_best">Найти лучшее подключение</string>
+    <string name="best_intro">Приложение по очереди открывает тестовую страницу через каждое подключение. Ничего не изменится, пока вы не выберете.</string>
+    <string name="best_progress">Проверено %1$d из %2$d</string>
+    <string name="best_pick">Нажмите на подключение, чтобы включить его.</string>
+    <string name="best_none">В этой сети не работает ни одно подключение. Попробуйте другую сеть или напишите тому, кто дал вам доступ.</string>
+    <string name="best_stopped">Проверка остановлена.</string>
+    <string name="best_again">Проверить ещё раз</string>
+    <string name="best_row">Подключение %1$d</string>
+    <string name="best_waiting">Ожидает</string>
+    <string name="best_checking">Проверяем…</string>
+    <string name="best_failed">Не работает</string>
+    <string name="speed_fast">Быстро · %1$d мс</string>
+    <string name="speed_normal">Нормально · %1$d мс</string>
+    <string name="speed_slow">Медленно · %1$d мс</string>
+    <string name="offer_title">Добавить этот доступ?</string>
+    <string name="offer_body">Ссылка предлагает добавить доступ с этого сервера:</string>
+    <string name="offer_warning">Продолжайте, только если знаете, кому принадлежит сервер. Через него пойдёт ваш трафик.</string>
+    <string name="subscription_skipped">Пропущено подключений, которые эта версия приложения не поддерживает: %1$d</string>
+    <string name="best_plain">В этой сети не работает ни одно зашифрованное подключение. Можно включить подключение без шифрования: провайдер и сеть увидят, какие сайты вы открываете.</string>
+    <string name="best_not_checked">Не проверялось</string>
+    <string name="preview_server">Сервер: %1$s</string>
+    <string name="best_interrupted">Проверка остановлена: изменилась сеть или состояние VPN. Дождитесь, пока связь восстановится, и проверьте ещё раз.</string>
 </resources>

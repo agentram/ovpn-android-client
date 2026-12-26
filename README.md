@@ -31,7 +31,7 @@
 > [!TIP]
 > **Got a QR code and want to connect today?** [Install XrayKeeper Tunnel](#install-the-app) and scan the code. A link that starts with `vless://` also works in other VPN apps that support VLESS: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md#en-section-5).
 
-Version **0.6.0**. [Install the app](#install-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
+Version **0.7.0**. [Install the app](#install-the-app) · [Connect](#connect) · [User guide](docs/guide.md) · [All documentation](docs/README.md)
 
 ## What you need
 
@@ -77,7 +77,7 @@ flowchart LR
 
 - [XrayKeeper Core](https://github.com/agentram/xraykeeper): the server software and its command line.
 - [XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk): a desktop app to manage servers and share access.
-- XrayKeeper Tunnel for iOS: the same app for iPhone. It is not published yet.
+- XrayKeeper Tunnel for iOS: the same app for iPhone, as [source code](https://github.com/agentram/xraykeeper-ios) only.
 
 ## Help
 

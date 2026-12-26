@@ -107,6 +107,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The check opens connections, so it runs only while the user watches it. A rotation is not leaving.
+        if (!isChangingConfigurations) model.stopSearch()
+    }
+
     private fun changeLanguage(language: String) {
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
     }

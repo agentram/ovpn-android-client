@@ -42,7 +42,9 @@ jobs:
       - name: Test the local version step
         run: python3 -B scripts/test_release_base_version.py
       - name: Test the mobile artifact guard
-        run: python3 -B scripts/test_mobile_artifact.py
+        run: |
+          python3 -B scripts/test_mobile_artifact.py
+          python3 -B scripts/test_split_apks.py
       - name: Test the emulator journey helpers
         run: python3 -B tests/e2e/test_android.py
       - name: Check GitHub Actions workflow syntax

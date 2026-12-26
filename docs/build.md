@@ -26,6 +26,12 @@ cd .build/core/apps/android
 
 `prepare_core.py` downloads the version of [XrayKeeper Core](https://github.com/agentram/xraykeeper) in `XRAYKEEPER_CORE_COMMIT` and puts this app's source next to it in `.build/core`. It stops if you have uncommitted changes. `build-core.sh` builds the Go library with the VPN engine for ARM64 and x86-64.
 
+To also get a smaller APK for each processor type, set a version code that is a multiple of 10:
+
+```sh
+XRAYKEEPER_ANDROID_VERSION_CODE=10 XRAYKEEPER_ANDROID_SPLIT_APKS=true ./gradlew :app:assembleDebug
+```
+
 ## Install on a phone
 
 Turn on **USB debugging** in the phone's developer options, connect it and run in the same folder:

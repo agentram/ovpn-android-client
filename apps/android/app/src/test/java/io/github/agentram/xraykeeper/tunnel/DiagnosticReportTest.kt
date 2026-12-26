@@ -144,6 +144,9 @@ class DiagnosticReportTest {
         assertEquals("/sub/path", JSONObject(unescaped).getString("p"))
         val named = ReportRedactor(ReportRedactor.linkSecrets("vless://$uuid@vpn.fixture.test:443?type=tcp&security=tls&sni=cover.fixture.online"))
         assertEquals("online shop.fixture.online", named.text("online shop.fixture.online"))
+        val quick = ReportRedactor(ReportRedactor.linkSecrets("hysteria2://$uuid@quick.fixture.test:443/?alpn=h3&sni=cover.fixture.online#Quick"))
+        assertEquals("<redacted> <redacted> <redacted> h3", quick.text("$uuid quick.fixture.test cover.fixture.online h3"))
+        assertEquals("open <url>", ReportRedactor(emptyList()).text("open hy2://$uuid@quick.fixture.test:443/?alpn=h3"))
         val flagged = ReportRedactor(ReportRedactor.linkSecrets("vless://$uuid@vpn.fixture.test:443?security=reality&support-x25519mlkem768=true"))
         assertEquals("""{"vpn":true}""", flagged.text("""{"vpn":true}"""))
         assertEquals("28015b54ce4049a37bbce34396978480e2b7caa6",
