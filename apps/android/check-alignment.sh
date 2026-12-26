@@ -2,7 +2,9 @@
 set -euo pipefail
 
 : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK}"
-apk="${1:?Usage: check-alignment.sh APK}"
+apk="${1:?Usage: check-alignment.sh APK [ABI...]}"
+shift
+[[ $# -gt 0 ]] || set -- arm64-v8a x86_64
 ndk="$ANDROID_HOME/ndk/28.2.13676358"
 readelf="$(find "$ndk/toolchains/llvm/prebuilt" -path '*/bin/llvm-readelf' -print -quit)"
 [[ -x "$readelf" ]]
@@ -11,7 +13,7 @@ readelf="$(find "$ndk/toolchains/llvm/prebuilt" -path '*/bin/llvm-readelf' -prin
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 unzip -q "$apk" 'lib/*/*.so' -d "$work"
-for abi in arm64-v8a x86_64; do
+for abi in "$@"; do
     test -f "$work/lib/$abi/libgojni.so"
 done
 for lib in "$work"/lib/*/*.so; do

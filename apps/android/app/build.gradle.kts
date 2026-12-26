@@ -1,3 +1,5 @@
+import com.android.build.api.variant.FilterConfiguration
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -10,6 +12,13 @@ val coreCommit = rootProject.file("../../CORE_COMMIT").takeIf { it.isFile }?.rea
 val appBuildNumber = providers.environmentVariable("XRAYKEEPER_ANDROID_VERSION_CODE").orNull?.takeIf { it.isNotEmpty() } ?: "7"
 val appVersionCode = requireNotNull(appBuildNumber.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }) {
     "XRAYKEEPER_ANDROID_VERSION_CODE must be a positive Android version code"
+}
+// Also build a smaller APK for each processor type. Each APK needs its own version code: the
+// universal one has the code of the release, a multiple of 10, and the others follow it.
+val splitApks = providers.environmentVariable("XRAYKEEPER_ANDROID_SPLIT_APKS").orNull == "true"
+val abis = listOf("arm64-v8a", "x86_64")
+require(!splitApks || appVersionCode % 10 == 0) {
+    "XRAYKEEPER_ANDROID_VERSION_CODE must be a multiple of 10 to build an APK for each processor type"
 }
 
 android {
@@ -27,7 +36,14 @@ android {
         versionName = appVersion
         buildConfigField("boolean", "DEFAULT_IPV4_ONLY", defaultIpv4Only.toString())
         buildConfigField("String", "CORE_COMMIT", "\"$coreCommit\"")
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        if (!splitApks) ndk { abiFilters += abis }
+    }
+
+    splits.abi {
+        isEnable = splitApks
+        reset()
+        include(*abis.toTypedArray())
+        isUniversalApk = true
     }
 
     buildTypes.getByName("debug") {
@@ -54,6 +70,13 @@ android {
             keyPassword = providers.environmentVariable("XRAYKEEPER_ANDROID_KEY_PASSWORD").get()
         }
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("upload")
+    }
+}
+
+androidComponents.onVariants { variant ->
+    if (splitApks) variant.outputs.forEach { output ->
+        val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+        output.versionCode.set(appVersionCode + abis.indexOf(abi) + 1)
     }
 }
 
