@@ -49,6 +49,7 @@ class SubscriptionsTest {
     @Test fun readsACompleteHttpsSubscription() = https { server, url, client ->
         server.enqueue(MockResponse().setBody("fixture"))
         assertEquals("fixture", runBlocking { client.fetch(url) })
+        assertEquals("text/plain; links=hysteria2", server.takeRequest().getHeader("Accept"))
     }
 
     @Test fun reportsRedirectWithoutFollowingIt() = https { server, url, client ->

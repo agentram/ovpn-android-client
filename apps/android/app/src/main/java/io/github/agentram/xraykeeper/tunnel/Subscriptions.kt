@@ -81,13 +81,17 @@ internal class SubscriptionClient(transport: OkHttpClient = OkHttpClient()) {
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    // The server leaves Hysteria2 out for an app that does not name it.
+    private fun subscriptionRequest(url: HttpUrl) = Request.Builder().url(url)
+        .header("Cache-Control", "no-store").header("Accept", "text/plain; links=hysteria2").build()
+
     suspend fun fetch(url: HttpUrl): String = execute(
-        Request.Builder().url(url).header("Cache-Control", "no-store").header("Accept", "text/plain").build(),
+        subscriptionRequest(url),
         ::readSubscription,
     )
 
     suspend fun download(url: HttpUrl): SubscriptionDownload = execute(
-        Request.Builder().url(url).header("Cache-Control", "no-store").header("Accept", "text/plain").build(),
+        subscriptionRequest(url),
     ) { response ->
         val state = response.header("OVPN-Subscription-State")
         val text = when {
