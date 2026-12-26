@@ -14,6 +14,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.Proxy
 import java.net.URI
+import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -33,6 +34,19 @@ internal fun subscriptionUrl(input: String): HttpUrl? {
     ) return null
     return input.toHttpUrlOrNull()
 }
+
+private const val OFFER = "xraykeeper://add?url="
+
+/** The subscription in a link from the access page. It has to pass the same checks as a pasted one. */
+internal fun offeredUrl(link: String): HttpUrl? {
+    if (!link.startsWith(OFFER) || link.length > OFFER.length + 3 * 8192) return null
+    val value = link.removePrefix(OFFER)
+    if (value.any { it == '&' || it == '#' }) return null
+    return runCatching { URLDecoder.decode(value, "UTF-8") }.getOrNull()?.let(::subscriptionUrl)
+}
+
+/** The server that a link belongs to, as people should compare it. */
+internal val HttpUrl.server get() = if (port == 443) host else "$host:$port"
 
 internal data class InviteCode(val origin: HttpUrl, val secret: String) {
     fun deviceUrl(session: String): HttpUrl {

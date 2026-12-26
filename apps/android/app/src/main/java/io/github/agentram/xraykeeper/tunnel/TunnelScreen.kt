@@ -91,6 +91,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 
 private enum class Page(val label: Int) {
     Home(R.string.app_name), Profiles(R.string.choose_profile), Settings(R.string.settings), Access(R.string.manage_access),
+    Best(R.string.find_best),
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -116,6 +117,8 @@ internal fun TunnelScreen(
     val diagnostic by model.diagnostic.collectAsStateWithLifecycle()
     val diagnosticRoute by model.diagnosticRoute.collectAsStateWithLifecycle()
     val collect by model.collect.collectAsStateWithLifecycle()
+    val best by model.best.collectAsStateWithLifecycle()
+    val offer by model.offer.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         now = SystemClock.elapsedRealtime()
@@ -189,7 +192,24 @@ internal fun TunnelScreen(
     LaunchedEffect(page, work.issue, work.refreshed) {
         scroll.scrollToItem(0)
     }
-    BackHandler(page != Page.Home) { page = if (page == Page.Access) Page.Settings else Page.Home }
+    fun goBack() {
+        if (page == Page.Best) model.stopSearch()
+        page = if (page == Page.Access) Page.Settings else Page.Home
+    }
+    BackHandler(page != Page.Home) { goBack() }
+    fun tryProfile(id: String) {
+        val target = library?.profiles?.firstOrNull { it.id == id }
+        if (tunnel.profileId != null && target?.plain == true) {
+            // Switching a running VPN to an unencrypted profile is never one stray tap.
+            plainSwitch = target
+            return
+        }
+        model.select(id)
+        // While the VPN is on, selecting switches it; otherwise connect the new profile.
+        if (tunnel.profileId == null) {
+            if (explainedPermission) connect(id) else permissionExplanation = id
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -200,7 +220,7 @@ internal fun TunnelScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (page != Page.Home) {
                         val back = stringResource(R.string.back)
-                        IconButton(onClick = { page = if (page == Page.Access) Page.Settings else Page.Home },
+                        IconButton(onClick = ::goBack,
                             modifier = Modifier.semantics { contentDescription = back }) {
                             Icon(painterResource(R.drawable.ic_back), null)
                         }
@@ -239,19 +259,8 @@ internal fun TunnelScreen(
                         Home(data, tunnel, presentation, work.working,
                             connect = { id -> if (explainedPermission) connect(id) else permissionExplanation = id },
                             disconnect = { stopping = true; disconnect() }, retry = retry,
-                            tryProfile = { id ->
-                                val target = data.profiles.firstOrNull { it.id == id }
-                                if (tunnel.profileId != null && target?.plain == true) {
-                                    // Switching a running VPN to an unencrypted profile is never one stray tap.
-                                    plainSwitch = target
-                                    return@Home
-                                }
-                                model.select(id)
-                                // While the VPN is on, selecting switches it; otherwise connect the new profile.
-                                if (tunnel.profileId == null) {
-                                    if (explainedPermission) connect(id) else permissionExplanation = id
-                                }
-                            },
+                            tryProfile = ::tryProfile,
+                            findBest = { page = Page.Best; model.findBest() },
                             enterCode = { model.dismiss(); paste = true }, scan = { qr = true }, resume = model::retrySetup,
                             showProfiles = { page = Page.Profiles },
                             whereCode = { codeHelp = true }, help = ::showHelp)
@@ -268,6 +277,16 @@ internal fun TunnelScreen(
                                         model.select(profile.id)
                                     }
                                 }, remove = null, working = work.working)
+                        }
+                    }
+                    Page.Best -> best?.let { state ->
+                        item { BestSummary(state, model::stopSearch, model::findBest) }
+                        items(state.rows, key = { it.number }) { row ->
+                            BestRow(row, row == state.best, !work.working) {
+                                model.stopSearch()
+                                page = Page.Home
+                                tryProfile(row.profile.id)
+                            }
                         }
                     }
                     Page.Access -> if (data != null) {
@@ -402,6 +421,23 @@ internal fun TunnelScreen(
             dismissButton = { TextButton(onClick = { help = false }) { Text(stringResource(R.string.close)) } },
         )
     }
+    offer?.let { url ->
+        AlertDialog(
+            onDismissRequest = { model.answerOffer(false) },
+            title = { Text(stringResource(R.string.offer_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.offer_body))
+                    Text(url.server, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.offer_warning))
+                }
+            },
+            confirmButton = { Button(onClick = { model.answerOffer(true) }, enabled = !work.working) {
+                Text(stringResource(R.string.review))
+            } },
+            dismissButton = { TextButton(onClick = { model.answerOffer(false) }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     work.preview?.let { PreviewDialog(it, model::dismiss, model::save) }
     removal?.let { (name, remove) ->
         AlertDialog(
@@ -417,7 +453,7 @@ internal fun TunnelScreen(
 @Composable
 private fun Home(
     library: Library, tunnel: TunnelState, presentation: ConnectionPresentation, working: Boolean,
-    connect: (String) -> Unit, disconnect: () -> Unit, retry: () -> Unit, tryProfile: (String) -> Unit,
+    connect: (String) -> Unit, disconnect: () -> Unit, retry: () -> Unit, tryProfile: (String) -> Unit, findBest: () -> Unit,
     enterCode: () -> Unit, scan: () -> Unit, resume: () -> Unit,
     showProfiles: () -> Unit, whereCode: () -> Unit, help: () -> Unit,
 ) {
@@ -469,12 +505,20 @@ private fun Home(
         }
         val next = nextProfile(library.profiles, selected?.id)
             ?.takeIf { notice?.blocking != true && failureReason(tunnel.issue).suggestsAnotherProfile }
-        ProblemCard(failing && (reason != null || next != null), look, reason, null, next, working,
-            tryNext = { tryProfile(it.id) },
+        val search = findBest.takeIf { library.alternatives.size > 1 && notice?.blocking != true }
+        val problem = failing && (reason != null || next != null)
+        ProblemCard(problem, look, reason, null, next, working,
+            tryNext = { tryProfile(it.id) }, findBest = search,
             retry = { if (engaged) retry() else selected?.let { connect(it.id) } })
         if (library.profiles.isNotEmpty()) {
             ProfileChips(library.profiles, selected?.id, enabled = !working && phase != Phase.Disconnecting) {
                 if (it.id != selected?.id) tryProfile(it.id)
+            }
+            if (search != null && !problem) {
+                val settled = phase == Phase.Idle || phase == Phase.Connected || phase == Phase.Unverified || phase == Phase.Error
+                OutlinedButton(onClick = search, enabled = !working && settled, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.find_best))
+                }
             }
             TextButton(onClick = showProfiles, enabled = !working && phase != Phase.Disconnecting) {
                 Text(stringResource(if (selected == null) R.string.choose_profile else R.string.change_profile))
@@ -522,6 +566,9 @@ private fun SubscriptionStatus(source: Subscription) {
         Text(stringResource(R.string.subscription_updated, date),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    val skipped = source.rejected.count { it.issue == "unsupported_profile" }
+    if (!source.disabled && skipped > 0) Text(stringResource(R.string.subscription_skipped, skipped),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

@@ -35,11 +35,13 @@ internal object ConnectionPolicy {
  */
 internal fun probeFailure(engineDiagnostics: String?, blocked: Boolean): String {
     if (blocked) return "socket_protection"
-    val dials = runCatching {
+    val session = runCatching {
         val sessions = JSONObject(engineDiagnostics.orEmpty()).getJSONArray("sessions")
-        sessions.getJSONObject(sessions.length() - 1).optJSONObject("carrierDials")
-    }.getOrNull() ?: return "probe_failed"
-    if (dials.optInt("connected") > 0) return "probe_failed"
+        sessions.getJSONObject(sessions.length() - 1)
+    }.getOrNull()
+    val dials = session?.optJSONObject("carrierDials") ?: return "probe_failed"
+    // Hysteria2 has no accepted connection to count: any answer shows that the server is there.
+    if (dials.optInt("connected") > 0 || session.has("firstResponseMs")) return "probe_failed"
     if (dials.optInt("socket_protection") > 0) return "socket_protection"
     return "server_unreachable"
 }

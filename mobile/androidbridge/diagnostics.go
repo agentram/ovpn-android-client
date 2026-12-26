@@ -297,7 +297,7 @@ func (d *diagnostics) checkIssue() string {
 	defer d.mu.Unlock()
 	dials := d.current.CarrierDials
 	switch {
-	case dials["connected"] > 0:
+	case dials["connected"] > 0, d.current.FirstResponseMs != nil:
 		return "probe_failed"
 	case d.current.ProtectFailures > 0:
 		return "socket_protection"

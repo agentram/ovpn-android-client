@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         val settings = getSharedPreferences("settings", Context.MODE_PRIVATE)
         theme = settings.getString("theme", DEFAULT_THEME) ?: DEFAULT_THEME
         ipv4Only = settings.getBoolean(IPV4_ONLY_SETTING, BuildConfig.DEFAULT_IPV4_ONLY)
+        if (savedInstanceState == null) takeOffer(intent)
         enableEdgeToEdge()
         setContent {
             TunnelTheme(theme) {
@@ -105,6 +106,19 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeOffer(intent)
+    }
+
+    /** Reads a link from the access page once: a restored or reopened screen must not offer it again. */
+    private fun takeOffer(intent: Intent) {
+        val link = intent.dataString ?: return
+        setIntent(Intent(this, MainActivity::class.java))
+        if (intent.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        model.offer(link)
     }
 
     private fun changeLanguage(language: String) {

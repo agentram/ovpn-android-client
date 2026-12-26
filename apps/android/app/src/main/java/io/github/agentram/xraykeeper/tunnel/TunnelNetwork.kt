@@ -7,6 +7,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -31,6 +32,16 @@ import java.net.Proxy
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+
+/** A network under the VPN. [allow] keeps a socket out of the VPN of this app. */
+internal class Carrier(val network: Network, private val allow: (Int) -> Boolean) {
+    fun protect(socket: Int): Boolean = runCatching {
+        allow(socket) && ParcelFileDescriptor.fromFd(socket).use {
+            network.bindSocket(it.fileDescriptor)
+            true
+        }
+    }.getOrDefault(false)
+}
 
 internal suspend fun resolveEndpoint(network: Network, host: String): List<String> {
     if (InetAddresses.isNumericAddress(host)) return listOf(host)
