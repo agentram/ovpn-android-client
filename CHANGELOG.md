@@ -6,6 +6,7 @@
 - A change of the list while the VPN is on starts after a reconnect. The app says so and offers it on every page (#7).
 - A tile for Quick Settings turns the VPN on and off. On a locked phone it can turn the VPN on; turning it off needs the unlock (#7).
 - **Disconnect** in the notification asks to unlock the phone. On Android 10 and 11, which cannot ask, the button is gone and a tap opens the app (#7).
+- The app explains the VPN question of Android only while the permission is missing, not after every restart (#7).
 - A report has the number of apps that go around the VPN, without their names (#7).
 
 ## 0.7.0

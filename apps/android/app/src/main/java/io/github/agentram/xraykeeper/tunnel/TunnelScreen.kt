@@ -1,5 +1,6 @@
 package io.github.agentram.xraykeeper.tunnel
 
+import android.net.VpnService
 import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -69,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -152,6 +154,7 @@ internal fun TunnelScreen(
     var codeHelp by remember { mutableStateOf(false) }
     var requestedProfile by remember { mutableStateOf<String?>(null) }
     var permissionExplanation by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     var explainedPermission by rememberSaveable { mutableStateOf(false) }
     var stopping by remember { mutableStateOf(false) }
     val presentation = connectionPresentation(tunnel, library?.selected, stopping, now)
@@ -214,11 +217,16 @@ internal fun TunnelScreen(
             model.loadApps()
         }
     }
+    /** The first connection explains the question of Android. With the permission there is no question, also after a restart. */
+    fun ask(id: String) {
+        val allowed = explainedPermission || runCatching { VpnService.prepare(context) == null }.getOrDefault(false)
+        if (allowed) connect(id) else permissionExplanation = id
+    }
     fun useProfile(id: String) {
         model.select(id)
         // While the VPN is on, selecting switches it; otherwise connect the new profile.
         if (tunnel.profileId == null) {
-            if (explainedPermission) connect(id) else permissionExplanation = id
+            ask(id)
         }
     }
     val asked by connectAsked.collectAsStateWithLifecycle()
@@ -229,7 +237,7 @@ internal fun TunnelScreen(
             val profile = saved.active
             if (profile != null && tunnel.profileId == null) {
                 page = Page.Home
-                if (explainedPermission) connect(profile.id) else permissionExplanation = profile.id
+                ask(profile.id)
             }
         }
     }
@@ -287,7 +295,7 @@ internal fun TunnelScreen(
                 } else when (page) {
                     Page.Home -> if (data != null) item {
                         Home(data, tunnel, presentation, work.working,
-                            connect = { id -> if (explainedPermission) connect(id) else permissionExplanation = id },
+                            connect = ::ask,
                             disconnect = { stopping = true; disconnect() }, retry = retry,
                             tryProfile = ::tryProfile,
                             findBest = { page = Page.Best; model.findBest() },
@@ -787,7 +795,7 @@ private fun Settings(
 @Composable
 private fun AccessSummary(source: Subscription, now: Long) {
     val access = source.access ?: return
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val tokens = LocalTokens.current
     accessNotice(access, now)?.takeIf { it.serious }?.let { AccessLine(it); return }
     access.expiresAt?.let {

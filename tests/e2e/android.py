@@ -540,6 +540,7 @@ def apps_without_vpn(emulator, direct, via_tunnel):
     emulator.shell("am", "force-stop", PACKAGE)
     until(lambda: emulator.vpn() is None, "Stopping the app ends the VPN")
     emulator.launch()
+    # The permission is there, so one tap connects without the explanation.
     emulator.tap("Connect")
     emulator.find("VPN is on", 60)
     only_the_chosen_app_is_direct()
