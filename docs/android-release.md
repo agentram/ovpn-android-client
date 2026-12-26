@@ -20,5 +20,6 @@ Run the [16 KiB checks](https://developer.android.com/guide/practices/page-sizes
 
 - Publish the [privacy policy](android-privacy.html) and use its public URL in Play Console. Document the use of `VpnService` in the listing.
 - Complete the VPN and `systemExempted` foreground service declarations and Data Safety based on the shipped build. Profiles remain on the device. The user's VPN server, subscription provider and the connectivity check and DNS providers are network recipients described in the privacy policy.
+- The app lists launcher apps through a `<queries>` element for **Apps without VPN**. It does not use `QUERY_ALL_PACKAGES`, so that declaration is not needed.
 - Record a short video showing profile import, the Android consent dialog, a confirmed connection and disconnect. Keep the QR and link out of the recording. Supply a dedicated test profile in the restricted reviewer instructions.
 - Promote Internal Testing to Closed Testing and then Production after device checks and review. Qualifying personal accounts need 12 continuously opted-in testers for 14 days. [Play testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465)

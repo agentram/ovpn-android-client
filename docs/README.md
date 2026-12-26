@@ -3,7 +3,7 @@
 ## For users
 
 - [Install the app](../README.md#install-the-app) and [connect](../README.md#connect)
-- [User guide](guide.md): access, profiles, subscriptions and settings
+- [User guide](guide.md): access, profiles, subscriptions, apps without VPN and settings
 - [Troubleshooting](troubleshooting.md)
 - [Privacy](privacy.md)
 

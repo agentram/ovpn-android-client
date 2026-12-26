@@ -29,7 +29,7 @@ The app source and Core are combined only in the ignored `.build/core` folder.
 - **One attempt takes up to 25 seconds**, with up to three quiet tries. If it fails, the VPN turns off and the app shows one reason.
 - **While connected,** the app opens an HTTPS test page every 60 seconds. It repeats a failed check after 10 seconds and reconnects once before it shows a problem.
 - **Checks use only the VPN network.** They fail when the VPN is gone, instead of passing over the regular network.
-- **The TUN stays open** during a reconnect, a network change and a profile switch, so traffic does not go around the VPN. Disconnecting or removing the VPN permission closes it.
+- **The TUN stays open** during a reconnect, a network change and a profile switch, so traffic does not go around the VPN, except for the apps that the user chose. Disconnecting or removing the VPN permission closes it.
 - **The app never changes the profile by itself.** It offers encrypted profiles first and one without encryption last.
 - **Only the server can end access.** A date that has passed by the phone's clock shows a warning and does not block connecting.
 
@@ -62,8 +62,21 @@ intent://add?url=<encoded subscription link>#Intent;scheme=xraykeeper;package=io
 - The address of the VPN server is resolved on the physical network. The only sockets outside the TUN are protected connections to that server and, during **Find the best connection**, to the other servers of the access.
 - A private build can start in IPv4 mode: set `XRAYKEEPER_ANDROID_DEFAULT_IPV4_ONLY=true` for the build.
 
+## Apps without VPN
+
+- The TUN is built with `addDisallowedApplication` for each chosen app. Android fixes the list when it builds the interface, so a change needs a new one: the service builds it and then closes the old one, as for a change of the IP mode. The app compares the list of the running interface with the chosen one and offers the reconnect.
+- An app that is not on the phone is skipped. Android routes by user ID: apps that share one are switched together, and an app that was installed again needs a reconnect.
+- A `<queries>` element for launcher apps gives the list, not `QUERY_ALL_PACKAGES`. Missing are apps without a launcher icon, which stay in the VPN, and apps of other profiles, which this VPN does not cover.
+- XrayKeeper Tunnel itself is not in the list and stays in the VPN, because its checks use the VPN network.
+- The service opts out of always-on VPN (`SUPPORTS_ALWAYS_ON` is `false`), so Android offers neither that nor **Block connections without VPN**. With that block Android [cuts off excluded apps](https://developer.android.com/develop/connectivity/vpn#blocked-connections). If Android still reports it, the page of the apps shows a warning.
+
+## Quick Settings tile
+
+The tile runs in the process of the VPN service and follows its state while the panel is open. Android starts the process again for an open panel, so after a crash the tile shows that the VPN is off. The tile asks the app for the VPN permission in memory, not in an intent: no other app can make it connect.
+
 ## Data
 
 - Access is encrypted with a key in Android Keystore. Backups are off.
+- The list of apps without VPN is in the private storage of the app. It is not in logs or reports.
 - Reports are built on the phone from fields that are known to be safe. See [privacy](privacy.md).
-- Installing a new version with the same signing key keeps profiles, subscriptions and the selected profile.
+- Installing a new version with the same signing key keeps profiles, subscriptions, the selected profile and the settings.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- **Apps without VPN** in Settings: choose apps that go around the VPN, for example a banking app that refuses it. The list is empty by default and stays on the phone. These apps show your real address and are not protected (#7).
+- A change of the list while the VPN is on starts after a reconnect. The app says so and offers it on every page (#7).
+- A tile for Quick Settings turns the VPN on and off. On a locked phone it can turn the VPN on; turning it off needs the unlock (#7).
+
 ## 0.7.0
 
 - **Find the best connection** checks your connections one after another, without turning the VPN on, and shows which work and how fast they are. You choose one; the app never switches by itself. A connection without encryption is not checked, only offered when no other works (#10).

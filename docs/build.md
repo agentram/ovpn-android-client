@@ -29,7 +29,7 @@ cd .build/core/apps/android
 To also get a smaller APK for each processor type, set a version code that is a multiple of 10:
 
 ```sh
-XRAYKEEPER_ANDROID_VERSION_CODE=10 XRAYKEEPER_ANDROID_SPLIT_APKS=true ./gradlew :app:assembleDebug
+XRAYKEEPER_ANDROID_VERSION_CODE=20 XRAYKEEPER_ANDROID_SPLIT_APKS=true ./gradlew :app:assembleDebug
 ```
 
 ## Install on a phone

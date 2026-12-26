@@ -5,6 +5,8 @@
 - [Change the profile](#change-the-profile)
 - [Find the best connection](#find-the-best-connection)
 - [End date and traffic](#end-date-and-traffic)
+- [Apps without VPN](#apps-without-vpn)
+- [Quick Settings tile](#quick-settings-tile)
 - [Manage access](#manage-access)
 - [Settings](#settings)
 - [Something not working?](#something-not-working)
@@ -34,7 +36,7 @@ Press the large button. The first time, Android asks to allow the VPN. This perm
 | --- | --- |
 | **VPN is on** | A test page opened through the VPN |
 | **Sites do not open** | The VPN is on, but the test page did not open |
-| **Reconnecting…** | The network changed or the connection was lost. Your traffic does not go around the VPN. |
+| **Reconnecting…** | The network changed or the connection was lost. Your traffic does not go around the VPN, except for the [apps you chose](#apps-without-vpn). |
 | **Could not connect** | The VPN is off and your regular internet works |
 
 Connecting takes up to 25 seconds. While the VPN is on, the app repeats the test every minute.
@@ -59,6 +61,25 @@ The check does not turn the VPN on or off and does not change your connection. P
 
 With a subscription, the home screen warns you 7 days before your access ends and when 80% of the traffic is used. To extend access, ask the person who gave it to you. You do not need a new code.
 
+## Apps without VPN
+
+Some apps, often of banks, refuse to work with a VPN. Open **Settings → Choose apps** and turn on the switch of such an app. By default the list is empty and all apps use the VPN.
+
+- **A chosen app goes around the VPN.** Sites and services see your real address, and the VPN does not protect it. Choose only the apps that need it.
+- **A change needs a reconnect.** If the VPN is on, the app says that the VPN still uses the old list. Press **Reconnect** when it suits you.
+- **The list has the apps with an icon in the launcher.** Android does not show the others, such as system services, without a permission to see everything on the phone. They stay in the VPN. The apps of a work profile are not in the list either: the VPN of your personal profile does not cover them.
+- **Some apps go together.** Android cannot tell a few apps of the same developer apart, so their switches change at the same time.
+- **If you remove a chosen app** from the phone, it is skipped. If you install it again, it goes around the VPN again.
+
+XrayKeeper Tunnel does not work as an **Always-on VPN**, so Android does not offer **Block connections without VPN** for it, and the chosen apps keep their internet. Where Android blocks such connections, a chosen app has no internet at all; the page of the apps says so if it happens.
+
+## Quick Settings tile
+
+Swipe down twice from the top of the screen, press the pencil and drag **XrayKeeper** to the tiles. The tile shows if the VPN is on, off or connecting. Tap it to turn the VPN on or off.
+
+- Without saved access, or if Android still has to ask for the VPN permission, the tile opens the app.
+- On a locked phone the tile can turn the VPN on. To turn it off, unlock the phone.
+
 ## Manage access
 
 Open **Settings → Manage access** to:
@@ -74,6 +95,7 @@ Open **Settings → Manage access** to:
 | **Appearance** | Dark, light or the same as the phone |
 | **Language** | English, Russian, Chinese or the same as the phone |
 | **Connection mode** | Keep **IPv4 and IPv6**. Choose **IPv4 compatibility** if some sites do not open and your server has no IPv6. The VPN reconnects when you change it. |
+| **Apps without VPN** | [Apps that go around the VPN](#apps-without-vpn) |
 | **About** | Versions of the app and of Xray |
 
 ## Something not working?

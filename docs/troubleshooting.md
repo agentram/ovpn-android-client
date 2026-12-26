@@ -25,6 +25,10 @@
 2. Try another profile.
 3. If only some sites fail, open **Settings → Connection mode** and choose **IPv4 compatibility**.
 
+## One app does not work with the VPN
+
+Some apps, often of banks, refuse a VPN. Take the app out in **Settings → Choose apps** and press **Reconnect**. It then shows your real address: see [apps without VPN](guide.md#apps-without-vpn).
+
 ## The VPN turns off by itself
 
 - Another VPN app took over, or the VPN permission was removed. Connect again.
