@@ -3,6 +3,7 @@
 - [Add access](#add-access)
 - [Connect and disconnect](#connect-and-disconnect)
 - [Change the profile](#change-the-profile)
+- [Find the best connection](#find-the-best-connection)
 - [End date and traffic](#end-date-and-traffic)
 - [Manage access](#manage-access)
 - [Settings](#settings)
@@ -18,9 +19,10 @@ You get access from the person who runs the VPN server. It can be:
 | QR code | **Scan QR code**, then **Use camera** or **Choose image** for a picture saved on this phone | Any of the kinds below |
 | Setup code | **Enter code** | Works once, for one phone, for 30 minutes |
 | Subscription link, `https://…` | **Enter code** | Keeps your list of servers up to date |
-| Single profile, `vless://…` | **Enter code** | One connection that does not update by itself |
+| Single profile, `vless://…` or `hysteria2://…` | **Enter code** | One connection that does not update by itself |
+| Access page with a button for this app | Press the button | The app opens and shows the server that the link belongs to. Nothing is added until you confirm. |
 
-The app shows how many profiles it found. Select **Save** to keep them.
+The app shows how many profiles it found. Select **Save** to keep them. A type of connection that this version does not support is skipped; the others work.
 
 Treat a code or link like a password: anyone who has it can use your access.
 
@@ -46,6 +48,12 @@ Select another profile under the line, or **Change profile** for the full list. 
 If a profile does not work, the app names the reason and offers another with **Try**. It never switches by itself.
 
 A profile with an open lock and the words **Not encrypted** does not hide the sites you open from your network. Use it only if the others do not work.
+
+## Find the best connection
+
+**Find the best connection** opens a test page through every connection of your server or subscription, one after another. Each takes up to 10 seconds. You see which ones work and how fast they answer: **Fast**, **Normal** or **Slow**. Tap one to use it.
+
+The check does not turn the VPN on or off and does not change your connection. Press **Cancel** to stop it. The app also offers it when a connection fails.
 
 ## End date and traffic
 

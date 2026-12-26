@@ -45,6 +45,9 @@ android {
         include(*abis.toTypedArray())
         isUniversalApk = true
     }
+    // The splits do not filter the universal APK. A library for another processor type would
+    // let it install on a phone where the VPN engine is missing.
+    packaging.jniLibs.excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**")
 
     buildTypes.getByName("debug") {
         applicationIdSuffix = ".dev"

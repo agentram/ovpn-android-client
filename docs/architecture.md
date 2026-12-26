@@ -33,11 +33,30 @@ The app source and Core are combined only in the ignored `.build/core` folder.
 - **The app never changes the profile by itself.** It offers encrypted profiles first and one without encryption last.
 - **Only the server can end access.** A date that has passed by the phone's clock shows a warning and does not block connecting.
 
+## Find the best connection
+
+- Each profile gets an engine of its own, without a TUN and without a local port. It opens the test pages through the server and is closed. One profile is checked at a time, for up to 10 seconds.
+- A running VPN is not touched. The dialer keeps the server and the sockets of each engine apart, and the check uses protected sockets on the physical network.
+- The check ends when the user cancels it or when the VPN starts, stops or changes its profile.
+- The delay is the time of a second request on an open connection, without the handshakes.
+
+## Links from the access page
+
+The access page of Core opens the app with an Android `intent:` link that names the package of the app:
+
+```text
+intent://add?url=<encoded subscription link>#Intent;scheme=xraykeeper;package=io.github.agentram.xraykeeper.tunnel;S.browser_fallback_url=<encoded download page>;end
+```
+
+- Android gives a link with a package only to that app. A plain `xraykeeper://` link could go to any app that claims the scheme, and the secret link with it. Verified `https` links need a fixed list of domains, and every server has its own.
+- The address in the fallback has no secret.
+- The app accepts only `xraykeeper://add?url=` with one `https` address, and checks it like a pasted one. It shows the server and makes no request before the user confirms. The profiles are saved after a second confirmation.
+
 ## Network
 
 - By default the TUN takes IPv4 and IPv6. In **IPv4 compatibility** mode Android blocks IPv6 while the VPN is on.
 - DNS goes to `1.1.1.1` through the tunnel.
-- The address of the VPN server is resolved on the physical network. The only sockets outside the TUN are protected connections to that server.
+- The address of the VPN server is resolved on the physical network. The only sockets outside the TUN are protected connections to that server and, during **Find the best connection**, to the other servers of the access.
 - A private build can start in IPv4 mode: set `XRAYKEEPER_ANDROID_DEFAULT_IPV4_ONLY=true` for the build.
 
 ## Data

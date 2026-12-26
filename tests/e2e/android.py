@@ -6,6 +6,7 @@ import re
 import shlex
 import subprocess
 import time
+from urllib.parse import quote
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -315,6 +316,7 @@ def android(lab):
                 emulator.run("install", "-g", apk)
                 emulator.shell("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
                 emulator.launch()
+                access_link(emulator, origin)
                 onboarding(emulator, code)
                 tunnels(emulator, directory)
                 replay_and_qr(emulator, code, qr)
@@ -358,6 +360,55 @@ def ip_mode(emulator, label, ipv6):
     emulator.find("VPN is on", 40)
     check(emulator.vpn() is not None, f"Changing to {label} turned the VPN off")
     print(f"PASS {label} applies while connected", flush=True)
+
+
+def access_link(emulator, origin):
+    """The button of the access page: the app names the server and adds nothing by itself."""
+    def follow(url):
+        emulator.shell("am", "start", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE",
+                       "-d", "xraykeeper://add?url=" + quote(url, safe=""), "-p", PACKAGE)
+
+    emulator.find("Add subscription")
+    follow("http://127.0.0.1/sub/fixture")
+    emulator.find("Check the access link and try again.")
+    follow(origin + "/sub/fixture")
+    emulator.find("Add this access?")
+    emulator.find(origin.removeprefix("https://"))
+    emulator.capture("access-link")
+    emulator.tap("Cancel")
+    emulator.find("Add subscription")
+    follow(origin + "/sub/fixture")
+    emulator.tap("Continue")
+    # The server does not know this address, so the request was made only now.
+    emulator.find("The list is unavailable. Your saved profiles are still here.")
+    print("PASS access link names its server and waits for a confirmation", flush=True)
+
+
+def best_connection(emulator, directory):
+    """The check runs beside the VPN or without it, and only a tap changes the connection."""
+    def search():
+        emulator.tap_scrolled("Find the best connection")
+        emulator.find("Tap a connection to use it.", 90)
+        emulator.reveal("Does not work")
+        emulator.top()
+
+    before = emulator.vpn()
+    check(before is not None, "The first check needs a VPN that is on")
+    search()
+    check(emulator.vpn() == before, "The check replaced the VPN")
+    emulator.tap("Back")
+    emulator.find("VPN is on")
+    emulator.tap("Disconnect")
+    emulator.find("VPN is off")
+    until(lambda: emulator.vpn() is None, "VPN network is removed after Disconnect")
+    hits = (directory / "probe-hit").stat().st_size
+    search()
+    emulator.capture("best-connection")
+    check(emulator.vpn() is None, "The check turned the VPN on")
+    check((directory / "probe-hit").stat().st_size > hits, "The check did not reach the test page through a server")
+    emulator.tap_scrolled("best:1")
+    emulator.find("VPN is on", 60)
+    print("PASS the best connection is found with the VPN on and off and used after a tap", flush=True)
 
 
 def onboarding(emulator, code):
@@ -447,6 +498,7 @@ def tunnels(emulator, directory):
     emulator.top()
     emulator.find("VPN is on", 40)
     check(emulator.vpn() is not None, "Try another profile did not connect")
+    best_connection(emulator, directory)
     emulator.tap("Disconnect")
     emulator.find("VPN is off")
     check(emulator.button_bounds("Connect") == action_bounds, "Disconnecting moved or resized the VPN action")
