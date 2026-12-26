@@ -277,31 +277,73 @@ class Emulator:
         check(package and user, "The emulator has no browser to take out of the VPN")
         return package, user.group(1)
 
-    def click_tile(self):
-        self.shell("cmd", "statusbar", "click-tile", TILE)
+    def home(self):
+        """Leave the app and wait until it is really behind: a tap sent earlier could still reach it in front."""
+        self.shell("input", "keyevent", "KEYCODE_HOME")
 
-    def tile_shows(self, text):
-        """Read the tile in the open panel, as a person does. A notification with the same text does not count."""
+        def left():
+            window = self.focused_window()
+            return window and "=null" not in window and PACKAGE not in window
+        until(left, "Android shows its home screen")
+
+    def open_tile(self, text):
+        """Open Quick Settings and return the tile when it shows [text]. A notification with the same text does not count."""
         def shown():
             tiles = []
             for node in self.screen():
                 words = {word for part in node.iter("node") for word in (part.get("text"), part.get("content-desc")) if word}
                 if node.get("clickable") == "true" and any(re.match(r"XrayKeeper(?! Tunnel)", word) for word in words):
-                    tiles.append(sorted(words))
+                    tiles.append((sorted(words), node.attrib))
             # The panel around the tile can be clickable too, so take the smallest match.
-            seen[:] = min(tiles, key=len, default=[])
-            return any(text in word for word in seen)
+            seen[:], attrs = min(tiles, key=lambda tile: len(tile[0]), default=([], None))
+            return attrs if any(text in word for word in seen) else None
 
         seen = []
         self.shell("cmd", "statusbar", "expand-settings")
+        time.sleep(1)
         try:
-            until(shown, f"The tile shows {text!r}")
-            self.capture("tile")
+            return until(shown, f"The tile shows {text!r}", 30)
         except AssertionError as failure:
             raise AssertionError(f"{failure}; the tile has {seen}") from None
-        finally:
-            self.shell("cmd", "statusbar", "collapse")
+
+    def close_panel(self):
+        self.shell("cmd", "statusbar", "collapse")
         time.sleep(1)
+
+    def tile_shows(self, text):
+        self.open_tile(text)
+        self.capture("tile")
+        self.close_panel()
+
+    def tap_tile(self, text):
+        """Tap the tile in the open panel, as a person does. Android connects to a tile only while the panel is
+        open, so `cmd statusbar click-tile` with a closed panel can be lost."""
+        self.tap_node(self.open_tile(text))
+
+    def save_failure(self):
+        """Keep the picture and the controls of a failed journey next to the other screenshots, without private values."""
+        directory = os.environ.get("XRAYKEEPER_E2E_SCREENSHOTS")
+        if not directory:
+            return
+        try:
+            print(f"Window at failure: {self.focused_window()}", flush=True)
+            nodes = next((found for found in (self.screen() for _ in range(3)) if found), [])
+            private = False
+            for node in nodes:
+                for key, value in node.attrib.items():
+                    if PRIVATE.search(value):
+                        node.set(key, "<private>")
+                        private = True
+            Path(directory).mkdir(exist_ok=True, parents=True)
+            if nodes:
+                ET.ElementTree(nodes[0]).write(Path(directory) / "android-failure.xml", encoding="utf-8")
+            # A picture cannot be cleaned, so there is none when a private value is, or can be, on screen.
+            if nodes and not private:
+                self.capture("failure")
+            else:
+                print("No picture of the failure: private values are on screen or it cannot be read", flush=True)
+        except Exception as error:  # The journey's own error is the one to report.
+            print(f"The failure could not be saved: {type(error).__name__}", flush=True)
 
     def check_browser(self):
         self.shell("am", "start", "-a", "android.intent.action.VIEW",
@@ -384,6 +426,7 @@ def android(lab):
                     managed_subscription(lab, emulator, directory, origin, saved_fixture)
         except Exception:
             print(f"Screen at failure: {emulator.describe()}", flush=True)
+            emulator.save_failure()
             raise
         finally:
             emulator.shell("am", "force-stop", PACKAGE)
@@ -519,10 +562,8 @@ def apps_without_vpn(emulator, direct, via_tunnel):
 def tile_without_access(emulator):
     emulator.find("Add subscription")
     emulator.shell("cmd", "statusbar", "add-tile", TILE)
-    emulator.shell("input", "keyevent", "KEYCODE_HOME")
-    time.sleep(2)
-    emulator.tile_shows("Open the app")
-    emulator.click_tile()
+    emulator.home()
+    emulator.tap_tile("Open the app")
     emulator.find("Add subscription")
     print("PASS the tile opens the app when no access is saved", flush=True)
 
@@ -537,20 +578,19 @@ def tile(emulator):
         emulator.shell("input", "keyevent", "KEYCODE_WAKEUP")
         time.sleep(1)
 
-    emulator.shell("input", "keyevent", "KEYCODE_HOME")
-    emulator.tile_shows("VPN is off")
-    emulator.click_tile()
+    emulator.home()
+    emulator.tap_tile("VPN is off")
     until(emulator.vpn, "The tile turns the VPN on", 40)
     emulator.tile_shows("VPN is on")
-    emulator.click_tile()
+    emulator.tap_tile("VPN is on")
     until(lambda: emulator.vpn() is None, "The tile turns the VPN off")
     emulator.tile_shows("VPN is off")
     emulator.shell("locksettings", "set-pin", pin)
     try:
         lock()
-        emulator.click_tile()
+        emulator.tap_tile("VPN is off")
         until(emulator.vpn, "The tile turns the VPN on from the lock screen", 40)
-        emulator.click_tile()
+        emulator.tap_tile("VPN is on")
         time.sleep(3)
         check(emulator.vpn() is not None, "A locked phone turned the VPN off without the PIN")
         emulator.shell("input", "text", pin)
@@ -560,6 +600,7 @@ def tile(emulator):
         emulator.shell("locksettings", "clear", "--old", pin)
         emulator.shell("input", "keyevent", "KEYCODE_WAKEUP")
         emulator.shell("wm", "dismiss-keyguard")
+        emulator.close_panel()
     emulator.launch()
     emulator.find("VPN is off")
     print("PASS the tile turns the VPN on and off and keeps it on without the PIN", flush=True)
@@ -608,8 +649,8 @@ def onboarding(emulator, code):
     emulator.enter(code)
     emulator.find("Primary")
     emulator.capture("home")
-    emulator.shell("input", "keyevent", "KEYCODE_HOME")
-    emulator.click_tile()
+    emulator.home()
+    emulator.tap_tile("VPN is off")
     # The tile cannot show the prompt of Android, so the app explains it first.
     emulator.find("Allow VPN on this phone")
     check(emulator.vpn() is None, "The tile connected without the VPN permission")

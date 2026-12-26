@@ -189,5 +189,52 @@ class NotRespondingTests(unittest.TestCase):
         self.assertEqual(state["taps"], [])
 
 
+class PanelTests(unittest.TestCase):
+    """The tile inside a clickable panel, beside a notification of the VPN."""
+    PANEL = """<hierarchy><node clickable="true" text="" content-desc="">
+        <node clickable="true" text="" content-desc="XrayKeeper" bounds="[0,0][100,50]">
+          <node text="XrayKeeper"/><node text="{}"/></node>
+        <node clickable="true"><node text="XrayKeeper Tunnel"/><node text="VPN is on"/></node>
+      </node></hierarchy>"""
+
+    def emulator(self, page):
+        emulator = android.Emulator.__new__(android.Emulator)
+        emulator.shell = lambda *args, **kwargs: ""
+        emulator.screen = lambda: list(ET.fromstring(page).iter("node"))
+        clock = iter(range(0, 1000, 10))
+        for patcher in (mock.patch.object(android.time, "sleep"),
+                        mock.patch.object(android.time, "monotonic", side_effect=lambda: next(clock))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return emulator
+
+    def test_reads_the_tile_and_not_the_notification(self):
+        self.assertEqual(self.emulator(self.PANEL.format("VPN is off")).open_tile("VPN is off")["bounds"], "[0,0][100,50]")
+        with self.assertRaisesRegex(AssertionError, "the tile has .*VPN is off"):
+            self.emulator(self.PANEL.format("VPN is off")).open_tile("VPN is on")
+
+
+class FailureTests(unittest.TestCase):
+    def save(self, text):
+        emulator = android.Emulator.__new__(android.Emulator)
+        emulator.shell = lambda *args, **kwargs: ""
+        emulator.screen = lambda: list(ET.fromstring(f'<hierarchy><node text=""><node text="{text}"/></node></hierarchy>').iter("node"))
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict(android.os.environ, {"XRAYKEEPER_E2E_SCREENSHOTS": directory}), \
+                mock.patch.object(emulator, "capture") as capture, mock.patch("builtins.print"):
+            emulator.save_failure()
+            return (Path(directory) / "android-failure.xml").read_text(), capture.called
+
+    def test_keeps_the_picture_and_the_controls(self):
+        dump, picture = self.save("VPN is off")
+        self.assertIn("VPN is off", dump)
+        self.assertTrue(picture)
+
+    def test_removes_private_values_and_takes_no_picture_of_them(self):
+        dump, picture = self.save("OT1:secret")
+        self.assertNotIn("secret", dump)
+        self.assertFalse(picture)
+
+
 if __name__ == "__main__":
     unittest.main()
