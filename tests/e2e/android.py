@@ -38,7 +38,7 @@ class Emulator:
                                     capture_output=capture, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             raise AssertionError(f"ADB {args[0]} timed out") from None
-        check(result.returncode == 0, f"ADB {args[0]} failed")
+        check(result.returncode == 0, f"ADB {args[0]} failed with exit code {result.returncode}")
         return result.stdout or ""
 
     def shell(self, *args, timeout=25):
@@ -257,6 +257,8 @@ class Emulator:
         self.run("push", probe, "/data/local/tmp/xraykeeper-egress")
         self.run("push", directory / "root.pem", "/data/local/tmp/xraykeeper-egress-ca.pem")
         self.shell("chmod", "755", "/data/local/tmp/xraykeeper-egress")
+        # The probe also runs as another app, and `push` keeps the private mode of the file.
+        self.shell("chmod", "644", "/data/local/tmp/xraykeeper-egress-ca.pem")
 
     def egress(self, address, user="shell"):
         """What the website sees. Android routes by user ID, so an app is tested by running the client as its user."""

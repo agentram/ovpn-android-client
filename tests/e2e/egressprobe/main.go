@@ -1,4 +1,5 @@
-// The emulator runs this HTTPS client under the shell UID, outside XrayKeeper Tunnel.
+// The emulator runs this HTTPS client as the shell user or as another app, outside XrayKeeper Tunnel.
+// Exit code 2 means a problem of the test itself, 1 that the website was not reached.
 package main
 
 import (
