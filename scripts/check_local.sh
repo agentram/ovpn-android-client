@@ -11,7 +11,7 @@ cd "$root"
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 17 installation}"
 core="$root/.build/core"
 android="$core/apps/android"
-version_code="${XRAYKEEPER_ANDROID_VERSION_CODE:-7}"
+version_code="${XRAYKEEPER_ANDROID_VERSION_CODE:-10}"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/xraykeeper-android-check.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 

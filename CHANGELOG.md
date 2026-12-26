@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **Find the best connection** checks your connections one after another, without turning the VPN on, and shows which work and how fast they are. You choose one; the app never switches by itself. A connection without encryption is not checked, only offered when no other works (#10).
+- The page of a subscription opens the app with one tap. The app shows the address of the server first and asks before it adds anything (#6).
+- VLESS over XHTTP with REALITY, and Hysteria2 work. Hysteria2 comes with the next update of the subscription, when the server offers it (#10).
+- Links of other apps in a subscription are skipped with a note. Before, one of them broke the whole import (#10).
+- Besides the APK for every phone there are smaller ones for ARM64 and x86-64. You can install a smaller one over the general one of the same release, but not the other way round (#6).
+- Build with XrayKeeper Core 2.3.0.
+
 ## 0.6.0
 
 - O Tunnel is now XrayKeeper Tunnel, with a new icon. Servers, links and subscriptions work as before.
