@@ -15,6 +15,7 @@ from run import ROOT, PRIVATE, background, check, command, port, until
 NAMESPACE = "io.github.agentram.xraykeeper.tunnel"
 PACKAGE = NAMESPACE + ".dev"
 ACTIVITY = f"{PACKAGE}/{NAMESPACE}.MainActivity"
+TILE = f"{PACKAGE}/{NAMESPACE}.TunnelTile"
 # The system share sheet, by the window that has focus.
 SHARE_SHEET = re.compile(r"ChooserActivity|ResolverActivity")
 # A slow emulator can put "System UI isn't responding" over the app.
@@ -257,8 +258,27 @@ class Emulator:
         self.run("push", directory / "root.pem", "/data/local/tmp/xraykeeper-egress-ca.pem")
         self.shell("chmod", "755", "/data/local/tmp/xraykeeper-egress")
 
-    def egress(self, address):
-        return self.shell("su", "shell", "/data/local/tmp/xraykeeper-egress", address).strip()
+    def egress(self, address, user="shell"):
+        """What the website sees. Android routes by user ID, so an app is tested by running the client as its user."""
+        return self.shell("su", user, "/data/local/tmp/xraykeeper-egress", address).strip()
+
+    def reaches(self, address, user):
+        try:
+            return self.egress(address, user)
+        except AssertionError:
+            return ""
+
+    def browser(self):
+        """The package and the user ID of the app that opens websites."""
+        found = self.shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.VIEW",
+                           "-c", "android.intent.category.BROWSABLE", "-d", "https://www.gstatic.com/").split()
+        package = found[-1].split("/")[0] if found else ""
+        user = re.search(rf"^package:{re.escape(package)} uid:(\d+)$", self.shell("pm", "list", "packages", "-U"), re.M)
+        check(package and user, "The emulator has no browser to take out of the VPN")
+        return package, user.group(1)
+
+    def click_tile(self):
+        self.shell("cmd", "statusbar", "click-tile", TILE)
 
     def check_browser(self):
         self.shell("am", "start", "-a", "android.intent.action.VIEW",
@@ -316,6 +336,7 @@ def android(lab):
                 emulator.run("install", "-g", apk)
                 emulator.shell("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
                 emulator.launch()
+                tile_without_access(emulator)
                 access_link(emulator, origin)
                 onboarding(emulator, code)
                 tunnels(emulator, directory)
@@ -402,6 +423,103 @@ def access_link(emulator, origin):
     print("PASS access link names its server and waits for a confirmation", flush=True)
 
 
+def apps_without_vpn(emulator, direct, via_tunnel):
+    """A chosen app reaches the internet directly after a reconnect, and all others stay in the VPN."""
+    package, user = emulator.browser()
+
+    def switch(on):
+        emulator.tap("Settings")
+        emulator.tap_scrolled("Choose apps")
+        emulator.tap("Search apps")
+        emulator.shell("input", "text", package)
+        row = emulator.find("app:" + package)
+        check(row.get("checked") == ("false" if on else "true"), "The list shows a wrong state of the app")
+        emulator.tap_node(row)
+        until(lambda: emulator.find("app:" + package).get("checked") == ("true" if on else "false"), "The app is switched")
+        emulator.find("The VPN still uses the old list of apps. Reconnect to apply your change.")
+
+    def leave(count):
+        emulator.tap("Back")
+        emulator.reveal(count)
+        emulator.tap("Back")
+        emulator.find("VPN is on", 60)
+
+    check(emulator.egress(via_tunnel, user) == "::1", "The app did not use the VPN before the change")
+    switch(True)
+    emulator.capture("apps-without-vpn")
+    check(emulator.egress(via_tunnel, user) == "::1", "The change was applied without a reconnect")
+    emulator.tap("Reconnect")
+    until(lambda: emulator.reaches(direct, user) == "127.0.0.1", "The chosen app goes directly", 60)
+    leave("Apps that go around the VPN: 1")
+    check(emulator.reaches(via_tunnel, user) == "", "The chosen app still uses the VPN")
+    check(emulator.egress(via_tunnel) == "::1", "Another app left the VPN")
+
+    emulator.tap_scrolled("Something not working?")
+    emulator.tap("Share report")
+    folder = "cache/connection-reports"
+    files = until(lambda: report_files(emulator, folder), "Exported JSON report")
+    check(package not in emulator.shell("run-as", PACKAGE, "cat", f"{folder}/{files[0]}"), "The report names a chosen app")
+    emulator.tap_node(emulator.leave_share_sheet("Close"))
+    emulator.shell("run-as", PACKAGE, "rm", "-r", folder)
+    emulator.top()
+
+    switch(False)
+    check(emulator.reaches(via_tunnel, user) == "", "The change was applied without a reconnect")
+    emulator.tap("Reconnect")
+    until(lambda: emulator.reaches(via_tunnel, user) == "::1", "The app is back in the VPN", 60)
+    leave("All apps use the VPN.")
+    print("PASS a chosen app goes directly after a reconnect, the others stay in the VPN", flush=True)
+
+
+def tile_without_access(emulator):
+    emulator.find("Add subscription")
+    emulator.shell("cmd", "statusbar", "add-tile", TILE)
+    emulator.shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    emulator.click_tile()
+    emulator.find("Add subscription")
+    print("PASS the tile opens the app when no access is saved", flush=True)
+
+
+def tile(emulator):
+    """The tile turns the VPN on and off. On a locked phone only turning it off needs the PIN."""
+    pin = "1357"
+
+    def lock():
+        emulator.shell("input", "keyevent", "KEYCODE_SLEEP")
+        time.sleep(2)
+        emulator.shell("input", "keyevent", "KEYCODE_WAKEUP")
+        time.sleep(1)
+
+    emulator.shell("input", "keyevent", "KEYCODE_HOME")
+    emulator.click_tile()
+    until(emulator.vpn, "The tile turns the VPN on", 40)
+    emulator.shell("cmd", "statusbar", "expand-settings")
+    time.sleep(1)
+    emulator.capture("tile")
+    emulator.shell("cmd", "statusbar", "collapse")
+    emulator.click_tile()
+    until(lambda: emulator.vpn() is None, "The tile turns the VPN off")
+    emulator.shell("locksettings", "set-pin", pin)
+    try:
+        lock()
+        emulator.click_tile()
+        until(emulator.vpn, "The tile turns the VPN on from the lock screen", 40)
+        emulator.click_tile()
+        time.sleep(3)
+        check(emulator.vpn() is not None, "A locked phone turned the VPN off without the PIN")
+        emulator.shell("input", "text", pin)
+        emulator.shell("input", "keyevent", "KEYCODE_ENTER")
+        until(lambda: emulator.vpn() is None, "The VPN turns off after the PIN")
+    finally:
+        emulator.shell("locksettings", "clear", "--old", pin)
+        emulator.shell("input", "keyevent", "KEYCODE_WAKEUP")
+        emulator.shell("wm", "dismiss-keyguard")
+    emulator.launch()
+    emulator.find("VPN is off")
+    print("PASS the tile turns the VPN on and off and keeps it on without the PIN", flush=True)
+
+
 def best_connection(emulator, directory):
     """The check runs beside the VPN or without it, and only a tap changes the connection."""
     def search():
@@ -445,6 +563,12 @@ def onboarding(emulator, code):
     emulator.enter(code)
     emulator.find("Primary")
     emulator.capture("home")
+    emulator.shell("input", "keyevent", "KEYCODE_HOME")
+    emulator.click_tile()
+    # The tile cannot show the prompt of Android, so the app explains it first.
+    emulator.find("Allow VPN on this phone")
+    check(emulator.vpn() is None, "The tile connected without the VPN permission")
+    emulator.tap("Cancel")
     emulator.tap("Connect")
     emulator.find("Allow VPN on this phone")
     emulator.tap("Continue")
@@ -473,6 +597,7 @@ def tunnels(emulator, directory):
     ip_mode(emulator, "IPv4 compatibility", ipv6=False)
     ip_mode(emulator, "IPv4 and IPv6", ipv6=True)
     check(emulator.egress(via_tunnel) == "::1", "External HTTPS client did not use REALITY egress after IP mode changes")
+    apps_without_vpn(emulator, direct, via_tunnel)
     first = emulator.vpn()
 
     before = hits.stat().st_size
@@ -531,6 +656,7 @@ def tunnels(emulator, directory):
     check(emulator.egress(direct) == baseline, "Disconnect did not restore direct egress")
     print("PASS independent HTTPS client egress changes through REALITY/TLS and restores on disconnect", flush=True)
     print("PASS private HTTPS through REALITY and TLS, stable TUN, invalid identity and safe report", flush=True)
+    tile(emulator)
 
 
 def report_files(emulator, folder):

@@ -219,6 +219,18 @@ internal fun TunnelScreen(
             if (explainedPermission) connect(id) else permissionExplanation = id
         }
     }
+    val asked by connectAsked.collectAsStateWithLifecycle()
+    LaunchedEffect(asked, library) {
+        val saved = library
+        if (asked && saved != null) {
+            connectAsked.value = false
+            val profile = saved.active
+            if (profile != null && tunnel.profileId == null) {
+                page = Page.Home
+                if (explainedPermission) connect(profile.id) else permissionExplanation = profile.id
+            }
+        }
+    }
     fun tryProfile(id: String) {
         val target = library?.profiles?.firstOrNull { it.id == id }
         // Switching a running VPN to an unencrypted profile is never one stray tap.

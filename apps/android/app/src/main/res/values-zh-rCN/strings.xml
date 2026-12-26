@@ -191,4 +191,5 @@
     <string name="apps_direct_reconnect">VPN 仍在使用旧的应用列表。请重新连接以应用更改。</string>
     <string name="reconnect">重新连接</string>
     <string name="apps_direct_blocked">Android 目前阻止不经过 VPN 的连接，因此您在此选择的应用无法上网。</string>
+    <string name="tile_no_access">尚未添加访问权限</string>
 </resources>

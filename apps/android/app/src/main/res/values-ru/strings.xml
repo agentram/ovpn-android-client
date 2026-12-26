@@ -191,4 +191,5 @@
     <string name="apps_direct_reconnect">VPN пока работает со старым списком приложений. Переподключитесь, чтобы применить изменение.</string>
     <string name="reconnect">Переподключиться</string>
     <string name="apps_direct_blocked">Android сейчас блокирует соединения без VPN, поэтому у выбранных здесь приложений нет интернета.</string>
+    <string name="tile_no_access">Доступ не добавлен</string>
 </resources>

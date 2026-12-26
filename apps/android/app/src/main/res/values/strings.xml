@@ -191,4 +191,5 @@
     <string name="apps_direct_reconnect">The VPN still uses the old list of apps. Reconnect to apply your change.</string>
     <string name="reconnect">Reconnect</string>
     <string name="apps_direct_blocked">Android now blocks connections without VPN, so the apps you choose here have no internet.</string>
+    <string name="tile_no_access">No access yet</string>
 </resources>
