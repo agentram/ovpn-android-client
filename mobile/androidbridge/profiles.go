@@ -100,9 +100,6 @@ func inspect(input string) inspection {
 
 func parseLink(link string) (profile, clientcfg.Config) {
 	invalid := profile{Issue: "invalid_profile"}
-	if len(link) > maxLinkBytes || !utf8.ValidString(link) || strings.ContainsFunc(link, unicode.IsSpace) {
-		return invalid, clientcfg.Config{}
-	}
 	scheme := ""
 	if match := linkScheme.FindStringSubmatch(link); match != nil {
 		scheme = strings.ToLower(match[1])
@@ -115,6 +112,9 @@ func parseLink(link string) (profile, clientcfg.Config) {
 		return invalid, clientcfg.Config{}
 	default:
 		return otherProfile(scheme, link), clientcfg.Config{}
+	}
+	if !cleanLink(link) {
+		return invalid, clientcfg.Config{}
 	}
 	u, err := url.Parse(link)
 	if err != nil || u.User == nil || u.Path != "" || !validHost(u.Hostname()) {
@@ -227,6 +227,10 @@ func parseLink(link string) (profile, clientcfg.Config) {
 	return item, cfg
 }
 
+func cleanLink(link string) bool {
+	return len(link) <= maxLinkBytes && utf8.ValidString(link) && !strings.ContainsFunc(link, unicode.IsSpace)
+}
+
 func linkProfile(u *url.URL) profile {
 	item := profile{Name: displayName(u.Fragment), Host: u.Hostname(), Transport: "unsupported"}
 	if item.Name == "" {
@@ -262,16 +266,32 @@ func linkQuery(u *url.URL) (url.Values, bool) {
 	return q, true
 }
 
-// parseHysteria2 accepts the links that XrayKeeper makes. A link with a password, obfuscation
-// or an unchecked certificate comes from another server and is skipped.
+// hasUUID reports whether the user part of a link is a UUID, also when the rest is broken.
+func hasUUID(link string) bool {
+	_, rest, _ := strings.Cut(link, "://")
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		rest = rest[:end]
+	}
+	user, _, found := strings.Cut(rest, "@")
+	return found && len(user) == 36 && uuid.Validate(user) == nil
+}
+
+// parseHysteria2 accepts the links that XrayKeeper makes: the user is a UUID and there are no
+// other parameters than the name of the server and the protocol. Links with a password,
+// obfuscation or an unchecked certificate come from another server and are skipped.
 func parseHysteria2(link string) (profile, clientcfg.Config) {
 	invalid := profile{Issue: "invalid_profile"}
 	u, err := url.Parse(link)
-	if err != nil {
-		// Other servers write a list of ports here, which is not a valid address.
+	// Other servers write a list of ports into the address, which does not parse.
+	if !hasUUID(link) || err != nil {
 		return otherProfile(transportHysteria2, link), clientcfg.Config{}
 	}
-	if u.User == nil || u.User.Username() == "" || u.Path != "" && u.Path != "/" || !validHost(u.Hostname()) {
+	for key := range u.Query() {
+		if key != "sni" && key != "alpn" {
+			return otherProfile(transportHysteria2, link), clientcfg.Config{}
+		}
+	}
+	if !cleanLink(link) || u.Path != "" && u.Path != "/" || !validHost(u.Hostname()) {
 		return invalid, clientcfg.Config{}
 	}
 	port, err := strconv.ParseUint(u.Port(), 10, 16)
@@ -285,8 +305,7 @@ func parseHysteria2(link string) (profile, clientcfg.Config) {
 	item := linkProfile(u)
 	item.Issue = "unsupported_profile"
 	id, err := uuid.Parse(u.User.Username())
-	_, password := u.User.Password()
-	if err != nil || id == uuid.Nil || password || len(q) != 2 || q.Get("alpn") != "h3" || !q.Has("sni") {
+	if err != nil || id == uuid.Nil || q.Get("alpn") != "h3" || !q.Has("sni") {
 		return item, clientcfg.Config{}
 	}
 	if !validHost(q.Get("sni")) || net.ParseIP(q.Get("sni")) != nil {

@@ -8,8 +8,11 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
+	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -83,11 +86,22 @@ func TestXHTTPRealityImports(t *testing.T) {
 	}
 }
 
+// The pinned Core, 2.1.0, does not read Hysteria2 links. Remove this and its branch in the
+// test when the pin moves: every other Core has to import them.
+const coreWithoutHysteria2 = "81a95b827c84cbd0d98d471ad94c6ff6047cd1d1"
+
 func TestHysteria2Imports(t *testing.T) {
+	if runtime.GOOS == "android" {
+		t.Skip("the device has no record of the Core commit; the build computer runs this test")
+	}
+	core, err := os.ReadFile("../../CORE_COMMIT")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
 	link := hysteriaLink("vpn.example.com", 443)
 	item, _ := parseLink(link)
-	if _, err := clientcfg.FromLink(link); err != nil {
-		// A Core without this profile: the row is skipped, not broken.
+	if strings.TrimSpace(string(core)) == coreWithoutHysteria2 {
+		// The row is skipped, not broken.
 		if item.Issue != "unsupported_profile" || item.Name != "Example" || item.Link != "" {
 			t.Fatalf("not skipped: %+v", item)
 		}
@@ -100,13 +114,27 @@ func TestHysteria2Imports(t *testing.T) {
 			t.Fatal("the same connection has two identities")
 		}
 	}
+}
+
+func TestForeignHysteria2IsSkippedAndOwnIsChecked(t *testing.T) {
+	link := hysteriaLink("vpn.example.com", 443)
 	for name, tc := range map[string]struct{ old, new, want string }{
 		"password":            {xhttpTestID, "secret", "unsupported_profile"},
+		"password of 32 hex":  {xhttpTestID, strings.ReplaceAll(xhttpTestID, "-", ""), "unsupported_profile"},
+		"password, no port":   {xhttpTestID + "@vpn.example.com:443", "secret@vpn.example.com", "unsupported_profile"},
+		"no authentication":   {xhttpTestID + "@", "", "unsupported_profile"},
+		"empty user":          {xhttpTestID, "", "unsupported_profile"},
+		"password, spaces":    {xhttpTestID + "@vpn.example.com:443/?alpn=h3&sni=vpn.example.com#Example", "secret@vpn.example.com:443#Hong Kong 01", "unsupported_profile"},
+		"password, long":      {xhttpTestID, strings.Repeat("s", maxLinkBytes), "unsupported_profile"},
+		"password, bad host":  {xhttpTestID + "@vpn.example.com", "secret@-", "unsupported_profile"},
+		"obfuscation, spaces": {"#Example", "&obfs=salamander#Hong Kong 01", "unsupported_profile"},
 		"user and password":   {xhttpTestID, xhttpTestID + ":secret", "unsupported_profile"},
 		"obfuscation":         {"alpn=h3", "alpn=h3&obfs=salamander&obfs-password=x", "unsupported_profile"},
 		"unchecked":           {"alpn=h3", "alpn=h3&insecure=1", "unsupported_profile"},
 		"several ports":       {":443", ":443,5000-6000", "unsupported_profile"},
 		"no port":             {":443", "", "invalid_profile"},
+		"spaces":              {"#Example", "#Hong Kong 01", "invalid_profile"},
+		"long":                {"#Example", "#" + strings.Repeat("s", maxLinkBytes), "invalid_profile"},
 		"repeated parameter":  {"alpn=h3", "alpn=h3&alpn=h3", "invalid_profile"},
 		"address as the name": {"sni=vpn.example.com", "sni=203.0.113.10", "invalid_profile"},
 	} {
@@ -122,11 +150,18 @@ func TestOtherTypesAreSkipped(t *testing.T) {
 		"ss://c2VjcmV0@vpn.example.com:8388#Other%20app",
 		fixtureLink(model.TransportProfileTLSSelfSNIWeb),
 		"tuic://secret@vpn.example.com:443",
+		"ss://c2VjcmV0@vpn.example.com:8388#Hong Kong 01",
+		"vmess://" + strings.Repeat("a", 2*maxLinkBytes),
+		"trojan://sec\xffret@vpn.example.com:443#100%",
+		"hysteria2://secret@vpn.example.com/?insecure=1#No port",
+		"hysteria2://vpn.example.com:443",
 	}, "\n"))
-	if got.Issue != "" || len(got.Profiles) != 3 {
+	if got.Issue != "" || len(got.Profiles) != 8 {
 		t.Fatalf("issue %q, %d rows", got.Issue, len(got.Profiles))
 	}
-	for i, name := range map[int]string{0: "Other app", 2: "tuic"} {
+	for i, name := range map[int]string{
+		0: "Other app", 2: "tuic", 3: "Hong Kong 01", 4: "vmess", 5: "100%", 6: "No port", 7: "hysteria2",
+	} {
 		row := got.Profiles[i]
 		if row.Issue != "unsupported_profile" || row.Name != name || row.Link != "" || row.ID != "" || row.Host != "" {
 			t.Errorf("row %d: %+v", i, row)
