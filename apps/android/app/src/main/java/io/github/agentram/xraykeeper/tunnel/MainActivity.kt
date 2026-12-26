@@ -96,6 +96,7 @@ class MainActivity : AppCompatActivity() {
                             TunnelService.reconfigure(this)
                         }
                     },
+                    reconnect = { TunnelService.reconfigure(this) },
                     connect = ::connect,
                     disconnect = { TunnelService.stop(this) },
                     retry = { TunnelService.retry(this) },

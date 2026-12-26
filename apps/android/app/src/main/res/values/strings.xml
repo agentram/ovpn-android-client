@@ -181,4 +181,14 @@
     <string name="best_not_checked">Not checked</string>
     <string name="preview_server">Server: %1$s</string>
     <string name="best_interrupted">The check stopped because the network or the VPN changed. Wait until the connection is back and check again.</string>
+    <string name="apps_direct">Apps without VPN</string>
+    <string name="apps_direct_body">These apps go around the VPN: sites and services see your real address, and the VPN does not protect them.</string>
+    <string name="apps_direct_none">All apps use the VPN.</string>
+    <string name="apps_direct_count">Apps that go around the VPN: %1$d</string>
+    <string name="apps_direct_choose">Choose apps</string>
+    <string name="apps_direct_search">Search apps</string>
+    <string name="apps_direct_empty">No app found.</string>
+    <string name="apps_direct_reconnect">The VPN still uses the old list of apps. Reconnect to apply your change.</string>
+    <string name="reconnect">Reconnect</string>
+    <string name="apps_direct_blocked">Android now blocks connections without VPN, so the apps you choose here have no internet.</string>
 </resources>

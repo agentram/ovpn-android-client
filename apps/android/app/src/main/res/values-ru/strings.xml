@@ -181,4 +181,14 @@
     <string name="best_not_checked">Не проверялось</string>
     <string name="preview_server">Сервер: %1$s</string>
     <string name="best_interrupted">Проверка остановлена: изменилась сеть или состояние VPN. Дождитесь, пока связь восстановится, и проверьте ещё раз.</string>
+    <string name="apps_direct">Приложения без VPN</string>
+    <string name="apps_direct_body">Эти приложения работают в обход VPN: сайты и сервисы видят ваш настоящий адрес, и VPN их не защищает.</string>
+    <string name="apps_direct_none">Все приложения работают через VPN.</string>
+    <string name="apps_direct_count">Приложений в обход VPN: %1$d</string>
+    <string name="apps_direct_choose">Выбрать приложения</string>
+    <string name="apps_direct_search">Поиск приложений</string>
+    <string name="apps_direct_empty">Приложение не найдено.</string>
+    <string name="apps_direct_reconnect">VPN пока работает со старым списком приложений. Переподключитесь, чтобы применить изменение.</string>
+    <string name="reconnect">Переподключиться</string>
+    <string name="apps_direct_blocked">Android сейчас блокирует соединения без VPN, поэтому у выбранных здесь приложений нет интернета.</string>
 </resources>

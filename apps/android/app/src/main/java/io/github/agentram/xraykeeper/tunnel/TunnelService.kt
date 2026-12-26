@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -59,6 +60,9 @@ internal object TunnelRuntime {
     val reports = ConnectionHistory()
     private val mutableRoute = MutableStateFlow<DiagnosticRoute?>(null)
     val diagnosticRoute = mutableRoute.asStateFlow()
+    private val mutableDirectApps = MutableStateFlow<Map<String, Int>?>(null)
+    /** The apps that the running VPN leaves out, with their user IDs; null without a VPN. */
+    val directApps = mutableDirectApps.asStateFlow()
     private var engineRun = 0
     // Read by the report on another thread; written by the service and import flows.
     @Volatile var alwaysOn: Boolean? = null
@@ -68,6 +72,8 @@ internal object TunnelRuntime {
     @Volatile var importRejected: List<RejectedProfile> = emptyList()
 
     fun nextEngineRun(): Int = ++engineRun
+
+    fun setDirectApps(apps: Map<String, Int>?) { mutableDirectApps.value = apps }
 
     fun setDiagnosticRoute(route: DiagnosticRoute?) { mutableRoute.value = route }
 
@@ -230,6 +236,14 @@ class TunnelService : VpnService() {
         if (!ipv4Only) {
             builder.addAddress("fd6d:9b2a:4f00::1", 126).addRoute("::", 0)
         }
+        val direct = excluded(directApps.installedUids()) { name ->
+            try {
+                builder.addDisallowedApplication(name)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
         val device = builder.establish() ?: run {
             TunnelRuntime.record("tun_failed", ReportDetail(ReportStage.Tun))
             throw TunnelIssue("tun_failed")
@@ -241,11 +255,12 @@ class TunnelService : VpnService() {
             throw TunnelIssue("tun_failed")
         }
         interfaceName = name
+        TunnelRuntime.setDirectApps(direct)
         TunnelRuntime.record(detail = ReportDetail(ReportStage.Tun))
         return device
     }
 
-    /** Applies a changed IP mode to a running VPN. */
+    /** Applies a changed IP mode or list of apps to a running VPN. */
     private suspend fun reconfigure() {
         if (active == null) return
         stopEngine()
@@ -547,6 +562,7 @@ class TunnelService : VpnService() {
         runCatching { tun?.close() }
         tun = null
         active = null
+        TunnelRuntime.setDirectApps(null)
         networks.clear()
         selectedNetwork = null
         TunnelRuntime.carrier = null

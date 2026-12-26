@@ -91,7 +91,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 
 private enum class Page(val label: Int) {
     Home(R.string.app_name), Profiles(R.string.choose_profile), Settings(R.string.settings), Access(R.string.manage_access),
-    Best(R.string.find_best),
+    Best(R.string.find_best), Apps(R.string.apps_direct),
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -104,6 +104,7 @@ internal fun TunnelScreen(
     setLanguage: (String) -> Unit,
     ipv4Only: Boolean,
     setIpv4Only: (Boolean) -> Unit,
+    reconnect: () -> Unit,
     connect: (String) -> Unit,
     disconnect: () -> Unit,
     retry: () -> Unit,
@@ -119,10 +120,14 @@ internal fun TunnelScreen(
     val collect by model.collect.collectAsStateWithLifecycle()
     val best by model.best.collectAsStateWithLifecycle()
     val offer by model.offer.collectAsStateWithLifecycle()
+    val apps by model.apps.collectAsStateWithLifecycle()
+    val directApps by model.directApps.collectAsStateWithLifecycle()
+    val appChoice by model.appChoice.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         now = SystemClock.elapsedRealtime()
         model.refreshSubscriptionsOnOpen()
+        model.checkApps()
     }
     LaunchedEffect(tunnel.checkedAt) {
         now = SystemClock.elapsedRealtime()
@@ -168,6 +173,7 @@ internal fun TunnelScreen(
             requestedProfile = null
         }
     }
+    var appQuery by remember { mutableStateOf("") }
     var plainSwitch by remember { mutableStateOf<Profile?>(null) }
     var removal by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
@@ -194,13 +200,17 @@ internal fun TunnelScreen(
     }
     fun goBack() {
         if (page == Page.Best) model.stopSearch()
-        page = if (page == Page.Access) Page.Settings else Page.Home
+        page = if (page == Page.Access || page == Page.Apps) Page.Settings else Page.Home
     }
     BackHandler(page != Page.Home) { goBack() }
     // A page restored by the system without its results has nothing to show. Read the state of the
     // model itself: the collected one can still be empty right after a check starts.
     LaunchedEffect(page) {
         if (page == Page.Best && model.best.value == null) page = Page.Home
+        if (page == Page.Apps) {
+            appQuery = ""
+            model.loadApps()
+        }
     }
     fun useProfile(id: String) {
         model.select(id)
@@ -241,6 +251,7 @@ internal fun TunnelScreen(
                 }
             }
         },
+        bottomBar = { if (appChoice.reconnect && tunnel.profileId != null) ReconnectBar(reconnect) },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -256,7 +267,7 @@ internal fun TunnelScreen(
                 } }
                 if (work.refreshed) item { Signal(stringResource(R.string.refreshed), "✓", LocalSignals.current.verified) }
                 val data = library
-                if (data == null && page != Page.Settings) {
+                if (data == null && page != Page.Settings && page != Page.Apps) {
                     if (work.issue == null) item { Text(stringResource(R.string.loading)) }
                 } else when (page) {
                     Page.Home -> if (data != null) item {
@@ -336,8 +347,19 @@ internal fun TunnelScreen(
                             }
                         }
                     }
+                    Page.Apps -> {
+                        item { AppsIntro(appQuery, tunnel.profileId != null && TunnelRuntime.lockdown == true) { appQuery = it } }
+                        val found = apps?.matching(appQuery)
+                        if (found.isNullOrEmpty()) item {
+                            Text(stringResource(if (found == null) R.string.loading else R.string.apps_direct_empty))
+                        }
+                        items(found.orEmpty(), key = { it.name }) { app ->
+                            AppRow(app, app.name in directApps) { model.chooseApp(app, it) }
+                        }
+                    }
                     Page.Settings -> item {
-                        Settings(theme, setTheme, language, setLanguage, ipv4Only, setIpv4Only, help = ::showHelp,
+                        Settings(theme, setTheme, language, setLanguage, ipv4Only, setIpv4Only, appChoice.count,
+                            chooseApps = { page = Page.Apps }, help = ::showHelp,
                             manageAccess = { page = Page.Access }, subscriptions = library?.subscriptions.orEmpty())
                     }
                 }
@@ -689,6 +711,7 @@ private fun PreviewDialog(preview: ImportPreview, close: () -> Unit, save: () ->
 private fun Settings(
     theme: String, setTheme: (String) -> Unit, language: String, setLanguage: (String) -> Unit,
     ipv4Only: Boolean, setIpv4Only: (Boolean) -> Unit,
+    directApps: Int, chooseApps: () -> Unit,
     help: () -> Unit,
     manageAccess: () -> Unit,
     subscriptions: List<Subscription>,
@@ -722,6 +745,13 @@ private fun Settings(
             Choice(R.string.ip_mode_dual_stack, !ipv4Only) { setIpv4Only(false) }
             Text(stringResource(R.string.ip_mode_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Panel {
+            SectionTitle(R.string.apps_direct)
+            Text(if (directApps == 0) stringResource(R.string.apps_direct_none) else stringResource(R.string.apps_direct_count, directApps))
+            OutlinedButton(onClick = chooseApps, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.apps_direct_choose))
+            }
         }
         Panel {
             SectionTitle(R.string.about)

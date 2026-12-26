@@ -19,9 +19,11 @@ import javax.crypto.spec.GCMParameterSpec
 internal class TunnelApp : Application() {
     internal val profiles by lazy { ProfileStore(this) }
     internal val subscriptionRefresh by lazy { SubscriptionRefresh(this) }
+    internal val directApps by lazy { DirectApps(this) }
 }
 
 internal val Context.profiles: ProfileStore get() = (applicationContext as TunnelApp).profiles
+internal val Context.directApps: DirectApps get() = (applicationContext as TunnelApp).directApps
 
 internal class ProfileStore(context: Context) {
     private val file = File(context.noBackupFilesDir, "profiles.v1")

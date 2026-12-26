@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,6 +44,9 @@ internal data class DiagnosticProgress(
     fun outcomeFor(current: DiagnosticRoute?) =
         outcome.takeIf { route === current || it == DiagnosticOutcome.RouteChanged }
 }
+
+/** How many chosen apps are on the phone, and whether the running VPN does not know about a change yet. */
+internal data class AppChoice(val count: Int = 0, val reconnect: Boolean = false)
 
 internal enum class CollectStep { Idle, Checking, Recording, Building, Ready }
 
@@ -79,6 +83,26 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
     val best = search.state
     private val offers = LinkOffers(viewModelScope, mutable)
     val offer = offers.state
+
+    private val direct = application.directApps
+    val directApps = direct.chosen
+    private val mutableApps = MutableStateFlow<List<InstalledApp>?>(null)
+    /** Every app that can go around the VPN; null until the list has been read. */
+    val apps = mutableApps.asStateFlow()
+    private val appsSeen = MutableStateFlow(0)
+    val appChoice = combine(direct.chosen, TunnelRuntime.directApps, appsSeen) { chosen, applied, _ ->
+        val installed = direct.installedUids()
+        AppChoice(installed.size, needsReconnect(applied, chosen, installed))
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, AppChoice())
+
+    /** Apps can be installed or removed while this one is in the background. */
+    fun checkApps() { appsSeen.value++ }
+
+    fun loadApps() {
+        viewModelScope.launch { mutableApps.value = withContext(Dispatchers.IO) { direct.installed() } }
+    }
+
+    fun chooseApp(app: InstalledApp, withoutVpn: Boolean) = direct.choose(apps.value.orEmpty().sharing(app), withoutVpn)
 
     /** Checks the connections in use. A VPN that is on keeps running; if it or the network changes, the check ends. */
     fun findBest() = search.start(library.value?.alternatives.orEmpty())
