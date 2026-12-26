@@ -38,7 +38,10 @@ class Emulator:
                                     capture_output=capture, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             raise AssertionError(f"ADB {args[0]} timed out") from None
-        check(result.returncode == 0, f"ADB {args[0]} failed with exit code {result.returncode}")
+        # Only the test client writes such a line; other output can hold private values.
+        reason = re.search(r"^failed: [a-z ]+$", result.stdout or "", re.M)
+        check(result.returncode == 0,
+              f"ADB {args[0]} failed with exit code {result.returncode}{', ' + reason[0] if reason else ''}")
         return result.stdout or ""
 
     def shell(self, *args, timeout=25):
@@ -516,6 +519,10 @@ def apps_without_vpn(emulator, direct, via_tunnel):
         emulator.tap("Back")
         emulator.find("VPN is on", 60)
 
+    # Android closes the network for an app that is not in use, with or without a VPN, and nobody uses this one now.
+    state = emulator.shell("sh", "-c", f"cmd connectivity get-background-networking-enabled-for-uid {user} || true").strip()
+    print("Network of the unused app:", state[-80:], flush=True)
+    emulator.shell("cmd", "deviceidle", "whitelist", "+" + package)
     check(emulator.egress(via_tunnel, user) == "::1", "The app did not use the VPN before the change")
     switch(True)
     emulator.capture("apps-without-vpn")
