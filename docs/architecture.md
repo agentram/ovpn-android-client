@@ -38,7 +38,7 @@ The app source and Core are combined only in the ignored `.build/core` folder.
 - Each profile gets an engine of its own, without a TUN and without a local port. It opens the test pages through the server and is closed. One profile is checked at a time, for up to 10 seconds.
 - A running VPN is not touched. The dialer keeps the server and the sockets of each engine apart, and the check uses protected sockets on the physical network.
 - Only encrypted profiles are checked. A check without encryption would show the user ID, which is the same in all profiles, to the network. When every encrypted profile fails, the app offers the unencrypted ones unchecked, after a warning.
-- The check ends when the user cancels it or leaves the app, and when the VPN starts, stops or changes its profile.
+- The check ends when the user cancels it or leaves the app, and when the VPN starts, stops, reconnects or changes its profile. When the network changes, the check also ends: the rest is not marked as failed, and no unencrypted profile is offered.
 - The delay is the time of a second request on an open connection, without the handshakes.
 
 ## Links from the access page
@@ -52,7 +52,8 @@ intent://add?url=<encoded subscription link>#Intent;scheme=xraykeeper;package=io
 - Android gives a link with a package only to that app. A plain `xraykeeper://` link could go to any app that claims the scheme, and the secret link with it. Verified `https` links need a fixed list of domains, and every server has its own.
 - The address in the fallback has no secret.
 - The app accepts only `xraykeeper://add?url=` with one `https` address, and checks it like a pasted one. It shows the server and makes no request before the user confirms. The profiles are saved after a second confirmation, which shows the server again.
-- While the user decides, further links are ignored. A link is not offered again when the app is reopened from recents.
+- While the user decides, further links are ignored.
+- An activity without a screen takes the link and gives it to the app in memory. Its task is not kept in Recents, so Android does not store the secret address.
 
 ## Network
 

@@ -180,4 +180,5 @@
     <string name="best_plain">The encrypted connections do not work on this network. You can use an unencrypted one: your provider and network will see which sites you open.</string>
     <string name="best_not_checked">Not checked</string>
     <string name="preview_server">Server: %1$s</string>
+    <string name="best_interrupted">The check stopped because the network or the VPN changed. Wait until the connection is back and check again.</string>
 </resources>

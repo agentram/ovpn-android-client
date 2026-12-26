@@ -284,7 +284,7 @@ internal fun TunnelScreen(
                         }
                     }
                     Page.Best -> best?.let { state ->
-                        item { BestSummary(state, model::stopSearch, model::findBest) }
+                        item { BestSummary(state, tunnel.phase.settled, model::stopSearch, model::findBest) }
                         items(state.rows, key = { it.number }) { row ->
                             BestRow(row, row == state.best, !work.working) {
                                 model.stopSearch()
@@ -524,8 +524,7 @@ private fun Home(
                 if (it.id != selected?.id) tryProfile(it.id)
             }
             if (search != null && !problem) {
-                val settled = phase == Phase.Idle || phase == Phase.Connected || phase == Phase.Unverified || phase == Phase.Error
-                OutlinedButton(onClick = search, enabled = !working && settled, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = search, enabled = !working && phase.settled, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.find_best))
                 }
             }

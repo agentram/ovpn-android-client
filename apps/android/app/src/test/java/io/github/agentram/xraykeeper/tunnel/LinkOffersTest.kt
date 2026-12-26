@@ -2,7 +2,10 @@ package io.github.agentram.xraykeeper.tunnel
 
 import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
@@ -25,6 +28,25 @@ class LinkOffersTest {
         assertNull(requestedLink(Intent.ACTION_VIEW, first, newTask or Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
         assertNull(requestedLink(Intent.ACTION_MAIN, first, newTask))
         assertNull(requestedLink(Intent.ACTION_VIEW, null, newTask))
+    }
+
+    @Test
+    fun aLinkWaitsInMemoryForTheScreenAndIsReadOnce() = offers { offers, _ ->
+        val links = Channel<String>(Channel.CONFLATED)
+        links.trySend(first)
+        repeat(2) {
+            // The screen, and the one that Android creates later in its place.
+            val screen = launch { offers.follow(links) }
+            yield()
+            assertEquals("one.example.test".takeIf { _ -> it == 0 }, offers.take()?.host)
+            screen.cancelAndJoin()
+        }
+        val screen = launch { offers.follow(links) }
+        yield()
+        links.trySend(second)
+        yield()
+        assertEquals("two.example.test", offers.state.value?.host)
+        screen.cancel()
     }
 
     @Test

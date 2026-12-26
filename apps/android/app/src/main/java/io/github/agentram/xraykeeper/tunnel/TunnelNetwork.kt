@@ -35,6 +35,9 @@ import kotlin.coroutines.resume
 
 /** A network under the VPN. [allow] keeps a socket out of the VPN of this app. */
 internal class Carrier(val network: Network, private val allow: (Int) -> Boolean) {
+    override fun equals(other: Any?) = other is Carrier && other.network == network
+    override fun hashCode() = network.hashCode()
+
     fun protect(socket: Int): Boolean = runCatching {
         allow(socket) && ParcelFileDescriptor.fromFd(socket).use {
             network.bindSocket(it.fileDescriptor)

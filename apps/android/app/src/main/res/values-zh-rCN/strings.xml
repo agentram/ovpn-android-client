@@ -180,4 +180,5 @@
     <string name="best_plain">此网络下没有可用的加密连接。您可以使用未加密的连接，但您的运营商和网络会看到您打开了哪些网站。</string>
     <string name="best_not_checked">未检查</string>
     <string name="preview_server">服务器：%1$s</string>
+    <string name="best_interrupted">网络或 VPN 发生了变化，检查已停止。请等待连接恢复后重新检查。</string>
 </resources>

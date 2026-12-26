@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,10 +44,16 @@ internal data class CheckRow(val number: Int, val profile: Profile, val state: C
  * The result of "Find the best connection". It only informs: the user picks a row.
  * [rows] are the encrypted connections, [plain] the others.
  */
-internal data class BestConnection(val rows: List<CheckRow>, val plain: List<CheckRow> = emptyList(), val running: Boolean = true) {
+internal data class BestConnection(
+    val rows: List<CheckRow>,
+    val plain: List<CheckRow> = emptyList(),
+    val running: Boolean = true,
+    /** The network or the VPN changed during the check, so it says nothing about the rest. */
+    val interrupted: Boolean = false,
+) {
     /** Unencrypted connections to offer: only after every encrypted one was checked and none works. */
     val lastResort: List<CheckRow>
-        get() = if (!running && rows.all { it.state == CheckState.Failed }) plain else emptyList()
+        get() = if (!running && !interrupted && rows.all { it.state == CheckState.Failed }) plain else emptyList()
 
     val done get() = rows.count { it.state is CheckState.Works || it.state == CheckState.Failed }
     val best: CheckRow? get() = if (running) null else rows.firstOrNull { it.state is CheckState.Works }
@@ -96,14 +103,23 @@ internal suspend fun findBest(profiles: List<Profile>, publish: (BestConnection)
     }
 }
 
+/** The running VPN for a check: its profile, and whether it is neither starting nor reconnecting. */
+internal data class VpnUse(val profileId: String?, val settled: Boolean)
+
+internal val TunnelState.use get() = VpnUse(profileId, phase.settled)
+
+internal val Phase.settled
+    get() = this == Phase.Idle || this == Phase.Connected || this == Phase.Unverified || this == Phase.Error
+
 /**
- * Runs one search at a time. [vpn] is the profile of the running VPN: the search ends when it changes.
- * [check] gets the profile and whether the VPN is on.
+ * Runs one search at a time, only while [vpn] is settled. The search ends when [vpn] changes or when
+ * a check fails and [network] is no longer the one it started on.
  */
-internal class ConnectionSearch(
+internal class ConnectionSearch<N : Any>(
     private val scope: CoroutineScope,
-    private val vpn: StateFlow<String?>,
-    private val check: suspend (Profile, Boolean) -> Long?,
+    private val vpn: StateFlow<VpnUse>,
+    private val network: () -> N?,
+    private val check: suspend (Profile, N) -> Long?,
 ) {
     private val mutable = MutableStateFlow<BestConnection?>(null)
     val state = mutable.asStateFlow()
@@ -112,17 +128,29 @@ internal class ConnectionSearch(
     fun start(profiles: List<Profile>) {
         val old = job
         if (old?.isActive == true) return
-        val running = vpn.value
+        val before = vpn.value
+        if (!before.settled) return
+        val used = network()
         // Undispatched: the first state is there as soon as the page opens.
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val search = coroutineContext.job
-            val watch = launch(start = CoroutineStart.UNDISPATCHED) {
-                vpn.first { it != running }
+            var interrupted = false
+            fun interrupt() {
+                interrupted = true
                 search.cancel()
+            }
+            val watch = launch(start = CoroutineStart.UNDISPATCHED) {
+                vpn.first { it != before }
+                interrupt()
             }
             // A stopped search still has to publish its end; it must not replace the results of this one.
             old?.join()
-            findBest(profiles, { mutable.value = it }) { check(it, running != null) }
+            findBest(profiles, { mutable.value = it.copy(interrupted = interrupted) }) { profile ->
+                val delay = used?.let { check(profile, it) }
+                if (delay == null && (used == null || network() != used)) interrupt()
+                ensureActive()
+                delay
+            }
             watch.cancel()
         }
     }

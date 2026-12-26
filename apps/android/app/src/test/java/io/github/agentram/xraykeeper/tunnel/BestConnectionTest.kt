@@ -75,27 +75,72 @@ class BestConnectionTest {
         assertFalse(library(profile("p", plain = true), profile("q", plain = true)).canFindBest)
     }
 
+    private val off = VpnUse(null, settled = true)
+
     @Test
-    fun theSearchStopsWhenTheVpnStartsStopsOrSwitches() = runBlocking {
-        for ((before, after) in listOf(null to "a", "a" to null, "a" to "b")) {
+    fun theSearchStopsWhenTheVpnStartsStopsSwitchesOrReconnects() = runBlocking {
+        val on = VpnUse("a", settled = true)
+        for ((before, after) in listOf(off to VpnUse("a", false), on to off, on to VpnUse("b", true), on to VpnUse("a", false))) {
             val vpn = MutableStateFlow(before)
-            val reached = CompletableDeferred<Boolean>()
-            val search = ConnectionSearch(this, vpn) { _, on -> reached.complete(on); awaitCancellation() }
-            search.start(listOf(profile("a"), profile("b")))
+            val reached = CompletableDeferred<String>()
+            val search = ConnectionSearch(this, vpn, { "wifi" }) { _, network -> reached.complete(network); awaitCancellation() }
+            search.start(listOf(profile("plain", plain = true), profile("a"), profile("b")))
             assertTrue(search.state.value!!.running)
-            assertEquals(before != null, reached.await())
+            assertEquals("wifi", reached.await())
             vpn.value = after
             val end = withTimeout(5_000) { search.state.first { it?.running == false } }!!
             assertEquals(listOf(CheckState.Waiting, CheckState.Waiting), end.rows.map { it.state })
+            assertTrue(end.interrupted)
             assertEquals(emptyList<CheckRow>(), end.lastResort)
         }
+    }
+
+    @Test
+    fun aLostNetworkIsNotAFailureOfTheConnections() = runBlocking {
+        val profiles = listOf(profile("plain", plain = true), profile("a"), profile("b"))
+        for (lost in listOf("a", "b")) for (next in listOf(null, "mobile")) {
+            var network: String? = "wifi"
+            val checked = mutableListOf<String>()
+            val search = ConnectionSearch(this, MutableStateFlow(off), { network }) { profile, _ ->
+                checked += profile.id
+                if (profile.id == lost) network = next
+                null
+            }
+            search.start(profiles)
+            val end = withTimeout(5_000) { search.state.first { it?.running == false } }!!
+            assertEquals(lost, checked.last())
+            assertEquals(CheckState.Waiting, end.rows.first { it.profile.id == lost }.state)
+            assertTrue(end.interrupted)
+            assertEquals(emptyList<CheckRow>(), end.lastResort)
+        }
+
+        val search = ConnectionSearch(this, MutableStateFlow(off), { null as String? }) { _, _ -> 50L }
+        search.start(profiles)
+        assertTrue(search.state.value!!.interrupted)
+        assertEquals(0, search.state.value!!.done)
+    }
+
+    @Test
+    fun aNewSearchWaitsUntilTheVpnHasSettled() = runBlocking {
+        val vpn = MutableStateFlow(VpnUse("a", settled = false))
+        val search = ConnectionSearch(this, vpn, { "wifi" }) { _, _ -> null }
+        search.start(listOf(profile("a"), profile("plain", plain = true)))
+        assertNull(search.state.value)
+        vpn.value = VpnUse("a", settled = true)
+        search.start(listOf(profile("a"), profile("plain", plain = true)))
+        val end = withTimeout(5_000) { search.state.first { it?.running == false } }!!
+        assertFalse(end.interrupted)
+        assertEquals("plain", end.lastResort.single().profile.id)
+
+        val settled = Phase.entries.filter { TunnelState(it).use.settled }
+        assertEquals(listOf(Phase.Idle, Phase.Connected, Phase.Unverified, Phase.Error), settled)
     }
 
     @Test
     fun aStoppedSearchCannotReplaceTheResultsOfTheNext() = runBlocking {
         val release = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
-        val search = ConnectionSearch(this, MutableStateFlow(null)) { profile, _ ->
+        val search = ConnectionSearch(this, MutableStateFlow(off), { "wifi" }) { profile, _ ->
             order += profile.id
             // The engine of a stopped check needs a moment to close.
             if (profile.id == "old") try { awaitCancellation() } finally { withContext(NonCancellable) { release.await() } }

@@ -384,6 +384,10 @@ def access_link(emulator, origin):
     check(not shows("other.example.test"), "A second link replaced the one on screen")
     emulator.find(origin.removeprefix("https://"))
     emulator.capture("access-link")
+    # Android keeps the intent that starts a task. The link is secret and must not be in it.
+    recents = emulator.shell("dumpsys", "activity", "recents")
+    check(PACKAGE in recents, "The app is not in recents, so the check of the link proves nothing")
+    check("xraykeeper:" not in recents and "LinkActivity" not in recents, "Recents keep the access link")
     emulator.tap("Cancel")
     emulator.find("Add subscription")
     # FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY: what Android adds when the app is opened from recents.

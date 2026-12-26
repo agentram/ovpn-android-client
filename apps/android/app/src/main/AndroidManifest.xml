@@ -28,7 +28,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The access page names this app in the link, so no other app gets it. -->
+        </activity>
+        <!-- The access page names this app in the link, so no other app gets it. The link is secret:
+             this activity has a task of its own, which Android does not keep in Recents. -->
+        <activity
+            android:name=".LinkActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:noHistory="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

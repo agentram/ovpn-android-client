@@ -53,7 +53,7 @@ A profile with an open lock and the words **Not encrypted** does not hide the si
 
 **Find the best connection** opens a test page through every encrypted connection of your server or subscription, one after another. Each takes up to 10 seconds. You see which ones work and how fast they answer: **Fast**, **Normal** or **Slow**. Tap one to use it.
 
-The check does not turn the VPN on or off and does not change your connection. Press **Cancel** or leave the app to stop it. It never checks a connection that is **Not encrypted**: if nothing else works, the app offers it separately, with a warning. The app also offers it when a connection fails.
+The check does not turn the VPN on or off and does not change your connection. Press **Cancel** or leave the app to stop it. It also stops when the network or the VPN changes: wait until the connection is back and press **Check again**. It never checks a connection that is **Not encrypted**: if nothing else works, the app offers it separately, with a warning. The app also offers it when a connection fails.
 
 ## End date and traffic
 

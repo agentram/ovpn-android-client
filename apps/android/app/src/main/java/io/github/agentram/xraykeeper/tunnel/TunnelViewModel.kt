@@ -74,20 +74,19 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
     val collect = mutableCollect.asStateFlow()
     private val collectFinish = MutableStateFlow(false)
 
-    private val vpnProfile = tunnel.map { it.profileId }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, tunnel.value.profileId)
-    private val search = ConnectionSearch(viewModelScope, vpnProfile) { profile, vpn -> carrier(vpn)?.let { checkProfile(it, profile) } }
+    private val vpnUse = tunnel.map { it.use }.stateIn(viewModelScope, SharingStarted.Eagerly, tunnel.value.use)
+    private val search = ConnectionSearch(viewModelScope, vpnUse, ::carrier) { profile, carrier -> checkProfile(carrier, profile) }
     val best = search.state
     private val offers = LinkOffers(viewModelScope, mutable)
     val offer = offers.state
 
-    /** Checks the connections in use. A VPN that is on keeps running; if it starts, stops or switches, the check ends. */
+    /** Checks the connections in use. A VPN that is on keeps running; if it or the network changes, the check ends. */
     fun findBest() = search.start(library.value?.alternatives.orEmpty())
 
     fun stopSearch() = search.stop()
 
-    private fun carrier(vpn: Boolean): Carrier? {
-        if (vpn) return TunnelRuntime.carrier
+    private fun carrier(): Carrier? {
+        if (tunnel.value.profileId != null) return TunnelRuntime.carrier
         val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
         return cm.activeNetwork?.let { network -> Carrier(network) { true } }
     }
@@ -233,7 +232,10 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch { offers.follow(openedLinks) }
+    }
 
     fun load() = operate("storage_failed") { store.load(); updater.schedule(); WorkState() }
 
@@ -263,8 +265,6 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         TunnelRuntime.importRejected = preview.rejected
         WorkState(preview = preview.copy(download = download))
     }
-
-    fun offer(link: String) = offers.open(link)
 
     fun answerOffer(add: Boolean) {
         if (add && work.value.working) return

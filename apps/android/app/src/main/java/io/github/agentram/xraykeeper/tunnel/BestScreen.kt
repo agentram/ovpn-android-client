@@ -26,12 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** What the check does or found, and the button that stops or repeats it. */
+/** What the check does or found, and the button that stops or repeats it. A new check waits until the VPN has [settled]. */
 @Composable
-internal fun BestSummary(state: BestConnection, stop: () -> Unit, again: () -> Unit) {
+internal fun BestSummary(state: BestConnection, settled: Boolean, stop: () -> Unit, again: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val text = when {
             state.running -> R.string.best_intro
+            state.interrupted -> R.string.best_interrupted
             state.best != null -> R.string.best_pick
             state.lastResort.isNotEmpty() -> R.string.best_plain
             state.done == state.rows.size -> R.string.best_none
@@ -44,7 +45,8 @@ internal fun BestSummary(state: BestConnection, stop: () -> Unit, again: () -> U
             Text(stringResource(R.string.best_progress, state.done, state.rows.size),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick = if (state.running) stop else again, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = if (state.running) stop else again, enabled = state.running || settled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(if (state.running) R.string.cancel else R.string.best_again))
         }
     }
