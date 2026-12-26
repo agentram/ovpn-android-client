@@ -45,12 +45,18 @@ func shapeValue(value string, allowed ...string) string {
 
 func describeLink(link string) profileShape {
 	u, err := url.Parse(link)
-	if err != nil || u.Scheme != "vless" || u.Host == "" {
+	hysteria := err == nil && (u.Scheme == "hysteria2" || u.Scheme == "hy2")
+	if err != nil || u.Scheme != "vless" && !hysteria || u.Host == "" {
 		return profileShape{Issue: "invalid_profile"}
 	}
 	q := u.Query()
+	if hysteria {
+		// The link has no fields for what the scheme already says.
+		q.Set("type", "hysteria2")
+		q.Set("security", "tls")
+	}
 	shape := profileShape{
-		Network:     shapeValue(q.Get("type"), "tcp", "xhttp", "ws", "grpc", "httpupgrade", "kcp", "raw"),
+		Network:     shapeValue(q.Get("type"), "tcp", "xhttp", "ws", "grpc", "httpupgrade", "kcp", "raw", "hysteria2"),
 		Security:    shapeValue(q.Get("security"), "tls", "reality", "none"),
 		Flow:        shapeValue(q.Get("flow"), "xtls-rprx-vision", "xtls-rprx-vision-udp443"),
 		Fingerprint: shapeValue(q.Get("fp")),

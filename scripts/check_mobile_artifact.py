@@ -9,7 +9,7 @@ PRIVATE_SUFFIXES = {".key", ".pem", ".p8", ".p12", ".pfx", ".jks", ".keystore", 
                     ".sqlite", ".sqlite3", ".mobileprovision", ".provisionprofile"}
 PRIVATE_DATA = (
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=]{16}"),
-    re.compile(rb"vless://[0-9a-fA-F-]{36}@[^\s/\x00]{3,}"),
+    re.compile(rb"(?:vless|hysteria2|hy2)://[0-9a-fA-F-]{36}@[^\s/\x00]{3,}"),
     re.compile(rb"OT1:https://[^/#?\s\x00]+/?#[A-Za-z0-9_-]{43}\b"),
 )
 

@@ -37,6 +37,7 @@ type diagnostics struct {
 	mu            sync.Mutex
 	now           func() time.Time
 	redact        *redactor
+	checking      *redactor // The profile of a running check.
 	events        []diagEvent
 	droppedEvents int
 	logs          []diagLog
@@ -248,8 +249,8 @@ func carrierCode(err error) string {
 	}
 }
 
-func (d *diagnostics) carrierDial(err error, duration time.Duration, ip net.IP) {
-	code := carrierCode(err)
+// carrierDial records a socket to the VPN server: a code of carrierCode, or "opened" for UDP.
+func (d *diagnostics) carrierDial(code string, duration time.Duration, ip net.IP) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	s := d.current
@@ -258,11 +259,50 @@ func (d *diagnostics) carrierDial(err error, duration time.Duration, ip net.IP) 
 	}
 	// The first dial of a run and every failure go to the timeline; repeated
 	// successful dials only increase the session counter.
-	if code != "connected" || (s != nil && !s.firstDial) {
+	if (code != "connected" && code != "opened") || (s != nil && !s.firstDial) {
 		if s != nil {
 			s.firstDial = true
 		}
 		d.event(diagEvent{Kind: "carrier_dial", Code: code, DurationMs: millis(duration), Family: ipFamily(ip)})
+	}
+}
+
+// hide also removes the access data of a profile that is being checked from the log. It
+// returns the function that ends this.
+func (d *diagnostics) hide(r *redactor) func() {
+	set := func(r *redactor) {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.checking = r
+	}
+	set(r)
+	return func() { set(nil) }
+}
+
+// profileChecked adds the result of a check to the timeline of the report.
+func (d *diagnostics) profileChecked(link, issue string, duration time.Duration, ip net.IP) {
+	shape := describeLink(link)
+	if issue == "" {
+		issue = "ok"
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.event(diagEvent{Kind: "profile_check", Code: shape.Network + "/" + shape.Security + " " + issue,
+		DurationMs: millis(duration), Family: ipFamily(ip)})
+}
+
+// checkIssue says why no page opened during a check.
+func (d *diagnostics) checkIssue() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	dials := d.current.CarrierDials
+	switch {
+	case dials["connected"] > 0:
+		return "probe_failed"
+	case d.current.ProtectFailures > 0:
+		return "socket_protection"
+	default:
+		return "server_unreachable"
 	}
 }
 
@@ -417,6 +457,8 @@ func connectionError(text string) string {
 	switch {
 	case strings.Contains(t, "outbound socket blocked"):
 		return "socket_protection"
+	case strings.Contains(t, "auth failed"):
+		return "auth"
 	case strings.Contains(t, "timeout"), strings.Contains(t, "deadline exceeded"):
 		return "timeout"
 	case strings.Contains(t, "connection refused"):
@@ -470,6 +512,9 @@ func (d *diagnostics) Handle(msg log.Message) {
 		c.err = connectionError(text)
 	}
 	text = d.redact.text(text)
+	if d.checking != nil {
+		text = d.checking.text(text)
+	}
 	if len(text) > maxDiagLogLine {
 		text = text[:maxDiagLogLine] + "…"
 	}

@@ -28,7 +28,10 @@ func buildEngineConfig(cfg clientcfg.Config, inbounds string) (*core.Config, err
 	if address == "" {
 		return nil, errors.New("no server address")
 	}
-	settings["address"] = "127.0.0.1"
+	isVLESS := vpn["protocol"] == "vless"
+	if isVLESS {
+		settings["address"] = "127.0.0.1"
+	}
 	vpn["settings"] = settings
 	// The engine trusts only its own list of authorities by default. Use the list of the
 	// system, as versions before Xray 26.10 did.
@@ -55,8 +58,8 @@ func buildEngineConfig(cfg clientcfg.Config, inbounds string) (*core.Config, err
 		}
 	}
 	config, err := parsed.Build()
-	if err != nil {
-		return nil, err
+	if err != nil || !isVLESS {
+		return config, err
 	}
 	message, err := config.Outbound[0].ProxySettings.GetInstance()
 	if err != nil {

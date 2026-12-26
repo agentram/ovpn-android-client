@@ -24,11 +24,12 @@ func TestProtectedDialRejectsBeforeConnect(t *testing.T) {
 	defer cancel()
 	dest := xnet.DestinationFromAddr(l.Addr())
 	var calls int
-	target := &dialTarget{address: dest, ctx: ctx, protector: protectFunc(func(fd int32) bool {
+	target := &dialTarget{address: dest, ctx: ctx, diag: newDiagnostics(time.Now), protector: protectFunc(func(fd int32) bool {
 		calls++
 		return false
 	})}
-	d := &protectedDialer{target: target}
+	d := &protectedDialer{}
+	d.allow(nil, target)
 
 	wrong := dest
 	wrong.Port++

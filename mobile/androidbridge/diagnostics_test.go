@@ -136,9 +136,9 @@ func TestSiteTraceRecordsNamesOutcomesAndTiming(t *testing.T) {
 	link := fixtureLink(model.TransportProfileTLSSelfSNIWeb)
 	d.beginSession(link, net.ParseIP("203.0.113.7"))
 	d.startResult("", 120*time.Millisecond)
-	d.carrierDial(nil, 40*time.Millisecond, net.ParseIP("203.0.113.7"))
-	d.carrierDial(nil, 30*time.Millisecond, net.ParseIP("203.0.113.7"))
-	d.carrierDial(errBlockedSocket, time.Millisecond, net.ParseIP("203.0.113.7"))
+	d.carrierDial("connected", 40*time.Millisecond, net.ParseIP("203.0.113.7"))
+	d.carrierDial("connected", 30*time.Millisecond, net.ParseIP("203.0.113.7"))
+	d.carrierDial(carrierCode(errBlockedSocket), time.Millisecond, net.ParseIP("203.0.113.7"))
 	if !d.startSites() || d.startSites() {
 		t.Fatal("site recording did not start exactly once")
 	}
@@ -229,7 +229,7 @@ func TestDiagnosticsStayBounded(t *testing.T) {
 		d.beginSession(fixtureLink(model.TransportProfilePlainXHTTP), net.ParseIP("192.0.2.1"))
 	}
 	for i := 0; i < maxDiagEvents*2; i++ {
-		d.carrierDial(errors.New("boom"), 0, nil)
+		d.carrierDial(carrierCode(errors.New("boom")), 0, nil)
 	}
 	for i := 0; i < maxDiagLogs*2; i++ {
 		d.Handle(&log.GeneralMessage{Severity: log.Severity_Warning, Content: "warning " + strconv.Itoa(i) + strings.Repeat(" word", 100)})
