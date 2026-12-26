@@ -210,8 +210,6 @@ class TunnelService : VpnService() {
         verifiedProfile = null
         status(Phase.Connecting)
         tun = establishTun()
-        TunnelRuntime.alwaysOn = isAlwaysOn
-        TunnelRuntime.lockdown = isLockdownEnabled
         cm.registerNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
@@ -223,6 +221,9 @@ class TunnelService : VpnService() {
 
     /** Builds the VPN interface for the current IP mode; replaces an existing one. */
     private fun establishTun(): ParcelFileDescriptor {
+        // The person can change both in the settings of Android while the VPN is on.
+        TunnelRuntime.alwaysOn = isAlwaysOn
+        TunnelRuntime.lockdown = isLockdownEnabled
         val ipv4Only = getSharedPreferences("settings", Context.MODE_PRIVATE)
             .getBoolean(IPV4_ONLY_SETTING, BuildConfig.DEFAULT_IPV4_ONLY)
         val builder = Builder().setSession(getString(R.string.app_name))

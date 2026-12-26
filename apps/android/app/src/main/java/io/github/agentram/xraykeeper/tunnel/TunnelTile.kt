@@ -64,7 +64,7 @@ class TunnelTile : TileService() {
             when (tileView(TunnelRuntime.state.value, library).tap) {
                 TileTap.Connect -> library?.active?.let { connect(it.id) }
                 // Anyone can hold a locked phone: they may turn the protection on, but not off.
-                TileTap.Disconnect -> unlocked { TunnelService.stop(this@TunnelTile) }
+                TileTap.Disconnect -> unlocked(::disconnect)
                 TileTap.OpenApp -> unlocked { openApp() }
                 TileTap.Nothing -> Unit
             }
@@ -82,6 +82,11 @@ class TunnelTile : TileService() {
             connectAsked.value = true
             openApp()
         }
+    }
+
+    /** The VPN can end while the person unlocks the phone. Android then refuses to start its service, and nothing is left to stop. */
+    private fun disconnect() {
+        if (TunnelRuntime.state.value.profileId != null) runCatching { TunnelService.stop(this) }
     }
 
     private fun unlocked(action: () -> Unit) { if (isLocked) unlockAndRun(action) else action() }
