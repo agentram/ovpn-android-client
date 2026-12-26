@@ -11,16 +11,16 @@ import io.github.agentram.xraykeeper.androidbridge.Androidbridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,29 +74,17 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
     val collect = mutableCollect.asStateFlow()
     private val collectFinish = MutableStateFlow(false)
 
-    private val mutableBest = MutableStateFlow<BestConnection?>(null)
-    val best = mutableBest.asStateFlow()
-    private var search: Job? = null
-    private val mutableOffer = MutableStateFlow<HttpUrl?>(null)
-    val offer = mutableOffer.asStateFlow()
+    private val vpnProfile = tunnel.map { it.profileId }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, tunnel.value.profileId)
+    private val search = ConnectionSearch(viewModelScope, vpnProfile) { profile, vpn -> carrier(vpn)?.let { checkProfile(it, profile) } }
+    val best = search.state
+    private val offers = LinkOffers(viewModelScope, mutable)
+    val offer = offers.state
 
     /** Checks the connections in use. A VPN that is on keeps running; if it starts, stops or switches, the check ends. */
-    fun findBest() {
-        if (search?.isActive == true) return
-        val profiles = library.value?.alternatives.orEmpty()
-        val running = tunnel.value.profileId
-        search = viewModelScope.launch {
-            val job = coroutineContext.job
-            val watch = launch(start = CoroutineStart.UNDISPATCHED) {
-                tunnel.first { it.profileId != running }
-                job.cancel()
-            }
-            findBest(profiles, { mutableBest.value = it }) { profile -> carrier(running != null)?.let { checkProfile(it, profile) } }
-            watch.cancel()
-        }
-    }
+    fun findBest() = search.start(library.value?.alternatives.orEmpty())
 
-    fun stopSearch() { search?.cancel() }
+    fun stopSearch() = search.stop()
 
     private fun carrier(vpn: Boolean): Carrier? {
         if (vpn) return TunnelRuntime.carrier
@@ -276,17 +264,12 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
         WorkState(preview = preview.copy(download = download))
     }
 
-    /** A link that another app opened. Nothing is loaded or saved until the user agrees. */
-    fun offer(link: String) {
-        val url = offeredUrl(link)
-        if (url != null) mutableOffer.value = url else if (!work.value.working) showIssue("invalid_url")
-    }
+    fun offer(link: String) = offers.open(link)
 
     fun answerOffer(add: Boolean) {
-        val url = mutableOffer.value ?: return
         if (add && work.value.working) return
-        mutableOffer.value = null
-        if (add) preview(url.toString())
+        val url = offers.take()
+        if (add && url != null) preview(url.toString())
     }
 
     fun retrySetup() = operate("storage_failed") {

@@ -115,10 +115,14 @@ class MainActivity : AppCompatActivity() {
 
     /** Reads a link from the access page once: a restored or reopened screen must not offer it again. */
     private fun takeOffer(intent: Intent) {
-        val link = intent.dataString ?: return
-        setIntent(Intent(this, MainActivity::class.java))
-        if (intent.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        model.offer(link)
+        if (intent.data != null) setIntent(Intent(this, MainActivity::class.java))
+        requestedLink(intent.action, intent.dataString, intent.flags)?.let(model::offer)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The check opens connections, so it runs only while the user watches it. A rotation is not leaving.
+        if (!isChangingConfigurations) model.stopSearch()
     }
 
     private fun changeLanguage(language: String) {

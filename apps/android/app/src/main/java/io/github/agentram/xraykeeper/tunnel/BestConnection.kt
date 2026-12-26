@@ -2,7 +2,16 @@ package io.github.agentram.xraykeeper.tunnel
 
 import android.os.SystemClock
 import io.github.agentram.xraykeeper.androidbridge.Androidbridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -23,30 +32,45 @@ internal sealed interface CheckState {
         }
     }
     data object Failed : CheckState
+    /** Unencrypted: a check would show the access key to the network, so the app never runs it. */
+    data object NotChecked : CheckState
 }
 
 /** [number] is the place in the list of the provider: people see "Connection 2", not a protocol. */
 internal data class CheckRow(val number: Int, val profile: Profile, val state: CheckState = CheckState.Waiting)
 
-/** The result of "Find the best connection". It only informs: the user picks a row. */
-internal data class BestConnection(val rows: List<CheckRow>, val running: Boolean = true) {
-    constructor(profiles: List<Profile>) : this(profiles.mapIndexed { index, profile -> CheckRow(index + 1, profile) })
+/**
+ * The result of "Find the best connection". It only informs: the user picks a row.
+ * [rows] are the encrypted connections, [plain] the others.
+ */
+internal data class BestConnection(val rows: List<CheckRow>, val plain: List<CheckRow> = emptyList(), val running: Boolean = true) {
+    /** Unencrypted connections to offer: only after every encrypted one was checked and none works. */
+    val lastResort: List<CheckRow>
+        get() = if (!running && rows.all { it.state == CheckState.Failed }) plain else emptyList()
 
     val done get() = rows.count { it.state is CheckState.Works || it.state == CheckState.Failed }
     val best: CheckRow? get() = if (running) null else rows.firstOrNull { it.state is CheckState.Works }
 
     fun with(id: String, state: CheckState) = copy(rows = rows.map { if (it.profile.id == id) it.copy(state = state) else it })
 
-    /** Working rows go first: encrypted before unencrypted, then the fastest. Unchecked rows stay as they are. */
-    fun finished() = BestConnection(rows.sortedWith(compareBy<CheckRow> {
+    /** Working rows go first, the fastest on top. Rows that were not reached stay before the failed ones. */
+    fun finished() = copy(rows = rows.sortedWith(compareBy<CheckRow> {
         when (it.state) {
-            is CheckState.Works -> if (it.profile.unencrypted) 1 else 0
-            CheckState.Failed -> 3
-            else -> 2
+            is CheckState.Works -> 0
+            CheckState.Failed -> 2
+            else -> 1
         }
     }.thenBy { (it.state as? CheckState.Works)?.delayMs ?: 0 }.thenBy { it.number }).map {
         if (it.state == CheckState.Checking) it.copy(state = CheckState.Waiting) else it
     }, running = false)
+
+    companion object {
+        fun of(profiles: List<Profile>): BestConnection {
+            val (plain, encrypted) = profiles.mapIndexed { index, profile -> CheckRow(index + 1, profile) }
+                .partition { it.profile.unencrypted }
+            return BestConnection(encrypted, plain.map { it.copy(state = CheckState.NotChecked) })
+        }
+    }
 }
 
 /** The connections of the server or subscription in use. Profiles added one by one form one list. */
@@ -54,11 +78,14 @@ internal val Library.alternatives: List<Profile>
     get() = subscriptions.firstOrNull { source -> source.profiles.any { it.id == selected } }?.profiles
         ?: (manual + cachedAccess).ifEmpty { subscriptions.firstOrNull { it.profiles.isNotEmpty() }?.profiles.orEmpty() }
 
-/** Checks the connections one after another. [check] returns the delay, or null if sites do not open. */
+/** Whether there is a choice to check: something encrypted, and more than one connection. */
+internal val Library.canFindBest get() = alternatives.let { list -> list.size > 1 && list.any { !it.unencrypted } }
+
+/** Checks the encrypted connections one after another. [check] returns the delay, or null if sites do not open. */
 internal suspend fun findBest(profiles: List<Profile>, publish: (BestConnection) -> Unit, check: suspend (Profile) -> Long?) {
-    var state = BestConnection(profiles)
+    var state = BestConnection.of(profiles)
     try {
-        for (profile in profiles) {
+        for (profile in state.rows.map { it.profile }) {
             state = state.with(profile.id, CheckState.Checking).also(publish)
             val delay = check(profile)
             state = state.with(profile.id, if (delay == null) CheckState.Failed else CheckState.Works(delay)).also(publish)
@@ -67,6 +94,40 @@ internal suspend fun findBest(profiles: List<Profile>, publish: (BestConnection)
         // Also after a cancel: what is already known stays on the screen.
         publish(state.finished())
     }
+}
+
+/**
+ * Runs one search at a time. [vpn] is the profile of the running VPN: the search ends when it changes.
+ * [check] gets the profile and whether the VPN is on.
+ */
+internal class ConnectionSearch(
+    private val scope: CoroutineScope,
+    private val vpn: StateFlow<String?>,
+    private val check: suspend (Profile, Boolean) -> Long?,
+) {
+    private val mutable = MutableStateFlow<BestConnection?>(null)
+    val state = mutable.asStateFlow()
+    private var job: Job? = null
+
+    fun start(profiles: List<Profile>) {
+        val old = job
+        if (old?.isActive == true) return
+        val running = vpn.value
+        // Undispatched: the first state is there as soon as the page opens.
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val search = coroutineContext.job
+            val watch = launch(start = CoroutineStart.UNDISPATCHED) {
+                vpn.first { it != running }
+                search.cancel()
+            }
+            // A stopped search still has to publish its end; it must not replace the results of this one.
+            old?.join()
+            findBest(profiles, { mutable.value = it }) { check(it, running != null) }
+            watch.cancel()
+        }
+    }
+
+    fun stop() { job?.cancel() }
 }
 
 /** Opens a test page through [profile] without a VPN. Returns the delay, or null. */

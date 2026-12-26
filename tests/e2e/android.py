@@ -364,19 +364,33 @@ def ip_mode(emulator, label, ipv6):
 
 def access_link(emulator, origin):
     """The button of the access page: the app names the server and adds nothing by itself."""
-    def follow(url):
-        emulator.shell("am", "start", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE",
+    def follow(url, *flags):
+        emulator.shell("am", "start", *flags, "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE",
                        "-d", "xraykeeper://add?url=" + quote(url, safe=""), "-p", PACKAGE)
 
+    def shows(text):
+        return any(text in node.get("text", "") for node in emulator.screen())
+
     emulator.find("Add subscription")
+    # The link also starts the app: the message must outlive the loading of saved access.
+    emulator.shell("am", "force-stop", PACKAGE)
     follow("http://127.0.0.1/sub/fixture")
     emulator.find("Check the access link and try again.")
+    emulator.shell("am", "force-stop", PACKAGE)
     follow(origin + "/sub/fixture")
     emulator.find("Add this access?")
+    follow("https://other.example.test/sub/fixture")
+    time.sleep(2)
+    check(not shows("other.example.test"), "A second link replaced the one on screen")
     emulator.find(origin.removeprefix("https://"))
     emulator.capture("access-link")
     emulator.tap("Cancel")
     emulator.find("Add subscription")
+    # FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY: what Android adds when the app is opened from recents.
+    emulator.shell("am", "force-stop", PACKAGE)
+    follow(origin + "/sub/fixture", "-f", "0x00100000")
+    emulator.find("Add subscription")
+    check(not shows("Add this access?"), "Reopening from recents offered the old link again")
     follow(origin + "/sub/fixture")
     emulator.tap("Continue")
     # The server does not know this address, so the request was made only now.
@@ -390,6 +404,7 @@ def best_connection(emulator, directory):
         emulator.tap_scrolled("Find the best connection")
         emulator.find("Tap a connection to use it.", 90)
         emulator.reveal("Does not work")
+        check(emulator.match("Connection 4") is None, "The unencrypted connection was listed while others work")
         emulator.top()
 
     before = emulator.vpn()
@@ -398,6 +413,12 @@ def best_connection(emulator, directory):
     check(emulator.vpn() == before, "The check replaced the VPN")
     emulator.tap("Back")
     emulator.find("VPN is on")
+    emulator.tap_scrolled("Find the best connection")
+    emulator.shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(1)
+    emulator.launch()
+    emulator.find("Check again")
+    emulator.tap("Back")
     emulator.tap("Disconnect")
     emulator.find("VPN is off")
     until(lambda: emulator.vpn() is None, "VPN network is removed after Disconnect")

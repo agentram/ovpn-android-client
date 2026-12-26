@@ -177,4 +177,7 @@
     <string name="offer_body">Ссылка предлагает добавить доступ с этого сервера:</string>
     <string name="offer_warning">Продолжайте, только если знаете, кому принадлежит сервер. Через него пойдёт ваш трафик.</string>
     <string name="subscription_skipped">Пропущено подключений, которые эта версия приложения не поддерживает: %1$d</string>
+    <string name="best_plain">В этой сети не работает ни одно зашифрованное подключение. Можно включить подключение без шифрования: провайдер и сеть увидят, какие сайты вы открываете.</string>
+    <string name="best_not_checked">Не проверялось</string>
+    <string name="preview_server">Сервер: %1$s</string>
 </resources>

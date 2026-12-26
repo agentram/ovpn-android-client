@@ -177,4 +177,7 @@
     <string name="offer_body">A link asks to add access from this server:</string>
     <string name="offer_warning">Continue only if you know the person who runs this server. They will carry your traffic.</string>
     <string name="subscription_skipped">Skipped connections that this version of the app does not support: %1$d</string>
+    <string name="best_plain">The encrypted connections do not work on this network. You can use an unencrypted one: your provider and network will see which sites you open.</string>
+    <string name="best_not_checked">Not checked</string>
+    <string name="preview_server">Server: %1$s</string>
 </resources>

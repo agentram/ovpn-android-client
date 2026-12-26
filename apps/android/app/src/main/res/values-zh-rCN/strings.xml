@@ -177,4 +177,7 @@
     <string name="offer_body">一个链接请求添加来自此服务器的访问权限：</string>
     <string name="offer_warning">仅当您认识此服务器的管理者时才继续。您的流量将经过该服务器。</string>
     <string name="subscription_skipped">已跳过此版本应用不支持的连接：%1$d</string>
+    <string name="best_plain">此网络下没有可用的加密连接。您可以使用未加密的连接，但您的运营商和网络会看到您打开了哪些网站。</string>
+    <string name="best_not_checked">未检查</string>
+    <string name="preview_server">服务器：%1$s</string>
 </resources>

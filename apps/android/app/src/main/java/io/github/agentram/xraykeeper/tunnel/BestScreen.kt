@@ -33,6 +33,7 @@ internal fun BestSummary(state: BestConnection, stop: () -> Unit, again: () -> U
         val text = when {
             state.running -> R.string.best_intro
             state.best != null -> R.string.best_pick
+            state.lastResort.isNotEmpty() -> R.string.best_plain
             state.done == state.rows.size -> R.string.best_none
             else -> R.string.best_stopped
         }
@@ -49,7 +50,7 @@ internal fun BestSummary(state: BestConnection, stop: () -> Unit, again: () -> U
     }
 }
 
-/** One connection. A tap uses it, also while others are still being checked. */
+/** One connection that works, or an unencrypted one that was not checked. A tap uses it, also during the check. */
 @Composable
 internal fun BestRow(row: CheckRow, best: Boolean, enabled: Boolean, use: () -> Unit) {
     val tokens = LocalTokens.current
@@ -57,7 +58,7 @@ internal fun BestRow(row: CheckRow, best: Boolean, enabled: Boolean, use: () -> 
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, if (best) tokens.green else tokens.line),
         modifier = Modifier.fillMaxWidth().testTag("best:${row.number}")
-            .clickable(enabled = enabled && works != null, role = Role.Button, onClick = use)) {
+            .clickable(enabled = enabled && (works != null || row.state == CheckState.NotChecked), role = Role.Button, onClick = use)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -73,6 +74,7 @@ internal fun BestRow(row: CheckRow, best: Boolean, enabled: Boolean, use: () -> 
                     CheckState.Waiting -> stringResource(R.string.best_waiting)
                     CheckState.Checking -> stringResource(R.string.best_checking)
                     CheckState.Failed -> stringResource(R.string.best_failed)
+                    CheckState.NotChecked -> stringResource(R.string.best_not_checked)
                     is CheckState.Works -> stringResource(when (row.state.speed) {
                         Speed.Fast -> R.string.speed_fast
                         Speed.Normal -> R.string.speed_normal

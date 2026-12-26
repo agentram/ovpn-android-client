@@ -197,18 +197,22 @@ internal fun TunnelScreen(
         page = if (page == Page.Access) Page.Settings else Page.Home
     }
     BackHandler(page != Page.Home) { goBack() }
-    fun tryProfile(id: String) {
-        val target = library?.profiles?.firstOrNull { it.id == id }
-        if (tunnel.profileId != null && target?.plain == true) {
-            // Switching a running VPN to an unencrypted profile is never one stray tap.
-            plainSwitch = target
-            return
-        }
+    // A page restored by the system without its results has nothing to show. Read the state of the
+    // model itself: the collected one can still be empty right after a check starts.
+    LaunchedEffect(page) {
+        if (page == Page.Best && model.best.value == null) page = Page.Home
+    }
+    fun useProfile(id: String) {
         model.select(id)
         // While the VPN is on, selecting switches it; otherwise connect the new profile.
         if (tunnel.profileId == null) {
             if (explainedPermission) connect(id) else permissionExplanation = id
         }
+    }
+    fun tryProfile(id: String) {
+        val target = library?.profiles?.firstOrNull { it.id == id }
+        // Switching a running VPN to an unencrypted profile is never one stray tap.
+        if (tunnel.profileId != null && target?.plain == true) plainSwitch = target else useProfile(id)
     }
 
     Scaffold(
@@ -288,6 +292,9 @@ internal fun TunnelScreen(
                                 tryProfile(row.profile.id)
                             }
                         }
+                        items(state.lastResort, key = { it.number }) { row ->
+                            BestRow(row, false, !work.working) { plainSwitch = row.profile }
+                        }
                     }
                     Page.Access -> if (data != null) {
                         item {
@@ -350,7 +357,8 @@ internal fun TunnelScreen(
             confirmButton = { TextButton(onClick = {
                 plainSwitch = null
                 requestedProfile = profile.id
-                model.select(profile.id)
+                if (page == Page.Best) page = Page.Home
+                useProfile(profile.id)
             }) { Text(stringResource(R.string.change_profile)) } },
             dismissButton = { TextButton(onClick = { plainSwitch = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -421,7 +429,8 @@ internal fun TunnelScreen(
             dismissButton = { TextButton(onClick = { help = false }) { Text(stringResource(R.string.close)) } },
         )
     }
-    offer?.let { url ->
+    // An open preview is answered first.
+    offer?.takeIf { work.preview == null }?.let { url ->
         AlertDialog(
             onDismissRequest = { model.answerOffer(false) },
             title = { Text(stringResource(R.string.offer_title)) },
@@ -505,7 +514,7 @@ private fun Home(
         }
         val next = nextProfile(library.profiles, selected?.id)
             ?.takeIf { notice?.blocking != true && failureReason(tunnel.issue).suggestsAnotherProfile }
-        val search = findBest.takeIf { library.alternatives.size > 1 && notice?.blocking != true }
+        val search = findBest.takeIf { library.canFindBest && notice?.blocking != true }
         val problem = failing && (reason != null || next != null)
         ProblemCard(problem, look, reason, null, next, working,
             tryNext = { tryProfile(it.id) }, findBest = search,
@@ -660,6 +669,7 @@ private fun PreviewDialog(preview: ImportPreview, close: () -> Unit, save: () ->
         title = { Text(stringResource(R.string.preview_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                preview.source?.let(::subscriptionUrl)?.let { Text(stringResource(R.string.preview_server, it.server)) }
                 Text(stringResource(R.string.preview_count, preview.compatible.size, preview.rows.size))
                 LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(preview.rows) { row ->
