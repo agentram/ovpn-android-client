@@ -8,12 +8,15 @@ import (
 	"net"
 	"net/http"
 	"runtime"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
 
+	applog "github.com/xtls/xray-core/app/log"
 	xlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/core"
 )
 
@@ -73,10 +76,14 @@ func (c *ProfileCheck) run(ctx context.Context) (time.Duration, string) {
 	if err != nil {
 		return 0, "engine_config"
 	}
-	defer engineDiag.hide(newRedactor(c.link, c.ip.String()))()
-	instance, err := core.New(config)
-	// A new engine registers its own logger; keep the redacted one of the app.
+	// An engine with a log section takes over the log of the whole process, also of a running
+	// VPN. This one has none: its messages go to the redacted log of the app from the start.
+	config.App = slices.DeleteFunc(config.App, func(app *serial.TypedMessage) bool {
+		return app.Type == serial.GetMessageType(&applog.Config{})
+	})
+	engineDiag.hide(newRedactor(c.link, c.ip.String()))
 	xlog.RegisterHandler(engineDiag)
+	instance, err := core.New(config)
 	if err != nil {
 		return 0, "engine_start"
 	}
@@ -109,6 +116,7 @@ func (c *ProfileCheck) run(ctx context.Context) (time.Duration, string) {
 
 // measure opens the pages at the same time, as the check of the VPN does, and takes the first
 // that works. The second request on its connection gives the delay without the handshakes.
+// It returns when all requests have ended.
 func measure(ctx context.Context, transport http.RoundTripper, pages []string) (time.Duration, bool) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -127,12 +135,14 @@ func measure(ctx context.Context, transport http.RoundTripper, pages []string) (
 			results <- delay
 		}()
 	}
+	var first time.Duration
 	for range pages {
-		if delay := <-results; delay > 0 {
-			return delay, true
+		if delay := <-results; delay > 0 && first == 0 {
+			first = delay
+			cancel()
 		}
 	}
-	return 0, false
+	return first, first > 0
 }
 
 func openPage(ctx context.Context, transport http.RoundTripper, page string) error {

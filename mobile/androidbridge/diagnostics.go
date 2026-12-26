@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +29,7 @@ const (
 	maxDiagLogLine     = 320
 	maxSiteConnections = 300
 	maxSiteHosts       = 120
+	maxCheckedProfiles = 16
 	siteTraceLimit     = 10 * time.Minute
 )
 
@@ -37,7 +39,7 @@ type diagnostics struct {
 	mu            sync.Mutex
 	now           func() time.Time
 	redact        *redactor
-	checking      *redactor // The profile of a running check.
+	checked       []*redactor // The profiles of the last checks.
 	events        []diagEvent
 	droppedEvents int
 	logs          []diagLog
@@ -267,16 +269,15 @@ func (d *diagnostics) carrierDial(code string, duration time.Duration, ip net.IP
 	}
 }
 
-// hide also removes the access data of a profile that is being checked from the log. It
-// returns the function that ends this.
-func (d *diagnostics) hide(r *redactor) func() {
-	set := func(r *redactor) {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		d.checking = r
+// hide removes the access data of a profile that is being checked from the log. The data stays
+// hidden after the check, because a closed engine can still write a late message.
+func (d *diagnostics) hide(r *redactor) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.checked) == maxCheckedProfiles {
+		d.checked = slices.Delete(d.checked, 0, 1)
 	}
-	set(r)
-	return func() { set(nil) }
+	d.checked = append(d.checked, r)
 }
 
 // profileChecked adds the result of a check to the timeline of the report.
@@ -512,8 +513,8 @@ func (d *diagnostics) Handle(msg log.Message) {
 		c.err = connectionError(text)
 	}
 	text = d.redact.text(text)
-	if d.checking != nil {
-		text = d.checking.text(text)
+	for _, r := range d.checked {
+		text = r.text(text)
 	}
 	if len(text) > maxDiagLogLine {
 		text = text[:maxDiagLogLine] + "…"
