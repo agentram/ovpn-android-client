@@ -19,7 +19,9 @@ import javax.crypto.spec.GCMParameterSpec
 internal class TunnelApp : Application() {
     internal val profiles by lazy { ProfileStore(this) }
     internal val subscriptionRefresh by lazy { SubscriptionRefresh(this) }
-    internal val directApps by lazy { DirectApps(this) }
+    internal val directApps by lazy {
+        DirectApps(getSharedPreferences("settings", Context.MODE_PRIVATE), packageName, packageManager::uidOf)
+    }
 }
 
 internal val Context.profiles: ProfileStore get() = (applicationContext as TunnelApp).profiles

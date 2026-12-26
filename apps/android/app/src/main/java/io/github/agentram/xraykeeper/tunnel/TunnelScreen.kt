@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
@@ -48,6 +50,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -121,7 +124,6 @@ internal fun TunnelScreen(
     val best by model.best.collectAsStateWithLifecycle()
     val offer by model.offer.collectAsStateWithLifecycle()
     val apps by model.apps.collectAsStateWithLifecycle()
-    val directApps by model.directApps.collectAsStateWithLifecycle()
     val appChoice by model.appChoice.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -263,6 +265,7 @@ internal fun TunnelScreen(
                 }
             }
         },
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.ime),
         bottomBar = { if (appChoice.reconnect && tunnel.profileId != null) ReconnectBar(reconnect) },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
@@ -366,7 +369,7 @@ internal fun TunnelScreen(
                             Text(stringResource(if (found == null) R.string.loading else R.string.apps_direct_empty))
                         }
                         items(found.orEmpty(), key = { it.name }) { app ->
-                            AppRow(app, app.name in directApps) { model.chooseApp(app, it) }
+                            AppRow(app, app.uid in appChoice.uids) { model.chooseApp(app, it) }
                         }
                     }
                     Page.Settings -> item {

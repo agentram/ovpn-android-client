@@ -597,12 +597,15 @@ class TunnelService : VpnService() {
     private fun notification(label: Int): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, TunnelService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL)
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_vpn_notification)
             .setContentTitle(getString(R.string.app_name)).setContentText(getString(label))
             .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop).build())
-            .build()
+        // Whoever holds a locked phone must not turn the protection off. Before Android 12 a button cannot
+        // ask to unlock the phone, so there a tap on the notification opens the app instead.
+        if (Build.VERSION.SDK_INT >= 31) builder.addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop)
+            .setAuthenticationRequired(true).build())
+        return builder.build()
     }
 
     override fun onRevoke() { commands.trySend(Command.Stop("permission_revoked")) }

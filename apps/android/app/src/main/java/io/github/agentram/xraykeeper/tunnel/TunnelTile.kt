@@ -21,13 +21,12 @@ internal enum class TileTap { Connect, Disconnect, OpenApp, Nothing }
 
 internal data class TileView(val on: Boolean, val label: Int, val tap: TileTap)
 
-/** What the tile shows and does. [library] is null when the saved access has not been read or cannot be. */
+/** What the tile shows and does. [library] is null when the saved access cannot be read. */
 internal fun tileView(tunnel: TunnelState, library: Library?): TileView = when {
     tunnel.phase == Phase.Disconnecting -> TileView(false, tunnel.phase.label, TileTap.Nothing)
     // Also while it connects or cannot open sites: the VPN holds the traffic, and a tap ends that.
     tunnel.profileId != null -> TileView(true, tunnel.phase.label, TileTap.Disconnect)
-    library == null -> TileView(false, tunnel.phase.label, TileTap.OpenApp)
-    library.active == null -> TileView(false, R.string.tile_no_access, TileTap.OpenApp)
+    library?.active == null -> TileView(false, R.string.tile_open_app, TileTap.OpenApp)
     else -> TileView(false, tunnel.phase.label, TileTap.Connect)
 }
 
@@ -46,7 +45,7 @@ class TunnelTile : TileService() {
     override fun onStartListening() {
         listening?.cancel()
         listening = scope.launch {
-            launch { load() }
+            load()
             combine(TunnelRuntime.state, profiles.state, ::tileView).collect(::show)
         }
     }

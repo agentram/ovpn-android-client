@@ -2,7 +2,9 @@ package io.github.agentram.xraykeeper.tunnel
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.os.Process
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,41 +13,46 @@ import java.text.Collator
 /** An app on this phone. Android knows apps by [uid], so apps that share one go around the VPN together. */
 internal data class InstalledApp(val name: String, val label: String, val uid: Int)
 
-/** The apps that go around the VPN. The list stays in the storage of the app: no report or log has it. */
-internal class DirectApps(private val context: Context) {
-    private val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+/** The apps that go around the VPN. The list stays in [settings] of the app: no report or log has it. [own] is this app. */
+internal class DirectApps(private val settings: SharedPreferences, private val own: String, private val uidOf: (String) -> Int?) {
     private val mutable = MutableStateFlow(settings.getStringSet(KEY, null).orEmpty().toSet())
     val chosen = mutable.asStateFlow()
 
+    /** One switch changes [app] and all apps that Android cannot tell from it; [listed] are the apps on the screen. */
     @Synchronized
-    fun choose(names: Set<String>, direct: Boolean) {
+    fun choose(app: InstalledApp, listed: List<InstalledApp>, direct: Boolean) {
+        val names = listed.sharing(app) + installedUids().filterValues { it == app.uid }.keys
         val next = if (direct) chosen.value + names else chosen.value - names
         settings.edit { putStringSet(KEY, next) }
         mutable.value = next
     }
 
     /** The chosen apps that are on the phone, with their user IDs. This app itself always uses the VPN. */
-    fun installedUids(): Map<String, Int> = (chosen.value - context.packageName).mapNotNull { name ->
-        try {
-            name to context.packageManager.getApplicationInfo(name, 0).uid
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        }
-    }.toMap()
-
-    /** Every other app with an icon in the launcher; Android shows only these without a broad permission. */
-    fun installed(): List<InstalledApp> {
-        val manager = context.packageManager
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = manager.queryIntentActivities(launcher, 0).map { it.activityInfo.applicationInfo }
-            .distinctBy { it.packageName }.filter { it.packageName != context.packageName }
-            .map { InstalledApp(it.packageName, it.loadLabel(manager).toString(), it.uid) }
-        return apps.inOrder(chosen.value)
+    fun installedUids(): Map<String, Int> = buildMap {
+        for (name in chosen.value - own) uidOf(name)?.takeIf(::belongsToApps)?.let { put(name, it) }
     }
 
     private companion object {
         const val KEY = "apps_without_vpn"
     }
+}
+
+/** System user IDs also belong to hidden parts of Android, which must not leave the VPN with an app such as Settings. */
+internal fun belongsToApps(uid: Int) = uid % USER_IDS >= Process.FIRST_APPLICATION_UID
+
+/** Android gives each person on the phone a range of this size. */
+private const val USER_IDS = 100_000
+
+internal fun PackageManager.uidOf(name: String): Int? =
+    try { getApplicationInfo(name, 0).uid } catch (_: PackageManager.NameNotFoundException) { null }
+
+/** The other apps with an icon in the launcher; Android shows only these without a broad permission. */
+internal fun launcherApps(context: Context): List<InstalledApp> {
+    val manager = context.packageManager
+    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return manager.queryIntentActivities(launcher, 0).map { it.activityInfo.applicationInfo }
+        .distinctBy { it.packageName }.filter { it.packageName != context.packageName && belongsToApps(it.uid) }
+        .map { InstalledApp(it.packageName, it.loadLabel(manager).toString(), it.uid) }
 }
 
 /** Chosen apps first, then by name in the order of the phone's language. */

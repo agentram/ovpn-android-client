@@ -182,14 +182,14 @@
     <string name="preview_server">服务器：%1$s</string>
     <string name="best_interrupted">网络或 VPN 发生了变化，检查已停止。请等待连接恢复后重新检查。</string>
     <string name="apps_direct">不使用 VPN 的应用</string>
-    <string name="apps_direct_body">这些应用会绕过 VPN：网站和服务会看到您的真实地址，VPN 不会保护它们。</string>
-    <string name="apps_direct_none">所有应用都使用 VPN。</string>
-    <string name="apps_direct_count">绕过 VPN 的应用：%1$d</string>
+    <string name="apps_direct_body">您选择的应用会绕过 VPN：网站和服务会看到您的真实 IP 地址，VPN 不会保护它们。</string>
+    <string name="apps_direct_none">未选择应用。</string>
+    <string name="apps_direct_count">已选择应用：%1$d</string>
     <string name="apps_direct_choose">选择应用</string>
     <string name="apps_direct_search">搜索应用</string>
     <string name="apps_direct_empty">未找到应用。</string>
     <string name="apps_direct_reconnect">VPN 仍在使用旧的应用列表。请重新连接以应用更改。</string>
     <string name="reconnect">重新连接</string>
     <string name="apps_direct_blocked">Android 目前阻止不经过 VPN 的连接，因此您在此选择的应用无法上网。</string>
-    <string name="tile_no_access">尚未添加访问权限</string>
+    <string name="tile_open_app">请打开应用</string>
 </resources>

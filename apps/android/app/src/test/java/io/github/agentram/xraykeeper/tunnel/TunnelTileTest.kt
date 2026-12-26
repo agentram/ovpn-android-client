@@ -27,9 +27,9 @@ class TunnelTileTest {
 
     @Test
     fun withoutAccessATapOpensTheApp() {
-        assertEquals(TileView(false, R.string.tile_no_access, TileTap.OpenApp), tileView(TunnelState(), Library()))
+        assertEquals(TileView(false, R.string.tile_open_app, TileTap.OpenApp), tileView(TunnelState(), Library()))
         assertEquals(TileTap.OpenApp, tileView(TunnelState(), saved.copy(selected = null)).tap)
-        assertEquals("saved access that cannot be read", TileTap.OpenApp, tileView(TunnelState(), null).tap)
+        assertEquals("saved access that cannot be read", TileView(false, R.string.tile_open_app, TileTap.OpenApp), tileView(TunnelState(), null))
     }
 
     @Test

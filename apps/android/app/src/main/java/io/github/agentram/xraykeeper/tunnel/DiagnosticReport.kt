@@ -71,9 +71,11 @@ internal fun subscriptionsJson(library: Library?, now: Long) = JSONArray(library
         .put("revision", s.revision?.takeIf { it.matches(Regex("[a-f0-9]{16}")) })
 })
 
-internal fun tunnelJson(state: TunnelState, history: ConnectionHistory) = JSONObject()
+/** [excludedApps]: how many apps the running VPN leaves out, never which; null without a VPN. */
+internal fun tunnelJson(state: TunnelState, history: ConnectionHistory, excludedApps: Int?) = JSONObject()
     .put("phase", state.phase.name).put("issue", safeConnectionIssue(state.issue))
     .put("lastCheckPassed", state.checkPassed).put("transport", state.transport.name).put("network", state.network.name)
+    .put("excludedApps", excludedApps)
     .put("reconnects", history.events.count { it.detail?.stage == ReportStage.Restart })
     .put("errors", JSONObject().apply {
         history.events.mapNotNull { safeConnectionIssue(it.issue) }.groupingBy { it }.eachCount().forEach { (k, v) -> put(k, v) }
@@ -113,7 +115,8 @@ internal fun reportSummary(p: ReportParts): JSONArray {
             "${r.str("transport")} ${r.str("issue")}" } }
     }
     lines += "VPN ${p.tunnel.str("phase")} · last check ${p.tunnel.str("lastCheckPassed") ?: "none"} · " +
-        "reconnects ${p.tunnel.optInt("reconnects")}" + (p.tunnel.str("issue")?.let { " · issue $it" } ?: "")
+        "reconnects ${p.tunnel.optInt("reconnects")}" +
+        (p.tunnel.str("excludedApps")?.let { " · apps without VPN $it" } ?: "") + (p.tunnel.str("issue")?.let { " · issue $it" } ?: "")
     for (i in 0 until p.checks.length()) {
         val c = p.checks.getJSONObject(i)
         lines += "Check ${c.str("target")} via ${c.str("path")}: ${c.str("outcome")}" +

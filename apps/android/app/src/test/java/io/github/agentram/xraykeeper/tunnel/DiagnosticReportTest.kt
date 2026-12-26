@@ -73,7 +73,7 @@ class DiagnosticReportTest {
                 .put("privateDns", JSONObject().put("mode", "off_or_inactive"))),
             profiles = profilesJson(library, listOf(RejectedProfile("Manual vpn.fixture.test", "unsupported", "invalid_profile")), ::describe),
             subscriptions = subscriptionsJson(library, 1_700_000_600_000),
-            tunnel = tunnelJson(state, history),
+            tunnel = tunnelJson(state, history, 2),
             connection = JSONObject(connectionReportJson("0.3.0", "26.3.27", 36, 6, history, library.subscriptions, null)),
             engine = engine,
             checks = JSONArray().put(targetCheckJson(TargetCheck("www.gstatic.com", "https", CheckPath.Vpn, ProbeOutcome.Passed, 420,
@@ -110,6 +110,9 @@ class DiagnosticReportTest {
         assertEquals("28015b54ce4049a37bbce34396978480e2b7caa6", report.getJSONObject("app").getString("coreCommit"))
         assertEquals(10, source.getInt("ageMinutes"))
         assertEquals(1, report.getJSONObject("tunnel").getInt("reconnects"))
+        assertEquals(2, report.getJSONObject("tunnel").getInt("excludedApps"))
+        assertTrue(summary, summary.contains("apps without VPN 2"))
+        assertFalse(tunnelJson(TunnelState(), ConnectionHistory(), null).has("excludedApps"))
         assertEquals("Timer", report.getJSONObject("collection").getString("end"))
         assertEquals("TLSv1.3", report.getJSONArray("checks").getJSONObject(0).getJSONObject("tls").getString("version"))
         assertNotNull(report.getJSONObject("connection").getJSONArray("events"))

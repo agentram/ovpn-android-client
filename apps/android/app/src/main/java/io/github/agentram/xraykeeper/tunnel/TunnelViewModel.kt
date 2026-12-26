@@ -45,8 +45,8 @@ internal data class DiagnosticProgress(
         outcome.takeIf { route === current || it == DiagnosticOutcome.RouteChanged }
 }
 
-/** How many chosen apps are on the phone, and whether the running VPN does not know about a change yet. */
-internal data class AppChoice(val count: Int = 0, val reconnect: Boolean = false)
+/** The chosen apps on the phone and their user IDs, and whether the running VPN does not know about a change yet. */
+internal data class AppChoice(val count: Int = 0, val uids: Set<Int> = emptySet(), val reconnect: Boolean = false)
 
 internal enum class CollectStep { Idle, Checking, Recording, Building, Ready }
 
@@ -85,24 +85,25 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
     val offer = offers.state
 
     private val direct = application.directApps
-    val directApps = direct.chosen
     private val mutableApps = MutableStateFlow<List<InstalledApp>?>(null)
     /** Every app that can go around the VPN; null until the list has been read. */
     val apps = mutableApps.asStateFlow()
     private val appsSeen = MutableStateFlow(0)
     val appChoice = combine(direct.chosen, TunnelRuntime.directApps, appsSeen) { chosen, applied, _ ->
         val installed = direct.installedUids()
-        AppChoice(installed.size, needsReconnect(applied, chosen, installed))
+        AppChoice(installed.size, installed.values.toSet(), needsReconnect(applied, chosen, installed))
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, AppChoice())
 
     /** Apps can be installed or removed while this one is in the background. */
     fun checkApps() { appsSeen.value++ }
 
     fun loadApps() {
-        viewModelScope.launch { mutableApps.value = withContext(Dispatchers.IO) { direct.installed() } }
+        viewModelScope.launch { mutableApps.value = withContext(Dispatchers.IO) {
+            launcherApps(getApplication()).inOrder(direct.chosen.value)
+        } }
     }
 
-    fun chooseApp(app: InstalledApp, withoutVpn: Boolean) = direct.choose(apps.value.orEmpty().sharing(app), withoutVpn)
+    fun chooseApp(app: InstalledApp, withoutVpn: Boolean) = direct.choose(app, apps.value.orEmpty(), withoutVpn)
 
     /** Checks the connections in use. A VPN that is on keeps running; if it or the network changes, the check ends. */
     fun findBest() = search.start(library.value?.alternatives.orEmpty())
@@ -205,7 +206,7 @@ internal class TunnelViewModel(application: Application) : AndroidViewModel(appl
             network = networkSnapshot(app, ipv4Only, state.vpnInterface),
             profiles = profilesJson(library, TunnelRuntime.importRejected, Androidbridge::describeLink),
             subscriptions = subscriptionsJson(library, System.currentTimeMillis()),
-            tunnel = tunnelJson(state, TunnelRuntime.reports),
+            tunnel = tunnelJson(state, TunnelRuntime.reports, TunnelRuntime.directApps.value?.size),
             connection = JSONObject(connectionReportJson(BuildConfig.VERSION_NAME, engine, Build.VERSION.SDK_INT,
                 BuildConfig.VERSION_CODE, TunnelRuntime.reports, library?.subscriptions.orEmpty(), work.value.issue)),
             engine = runCatching { JSONObject(Androidbridge.engineDiagnostics()) }.getOrNull(),
