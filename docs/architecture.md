@@ -66,7 +66,8 @@ intent://add?url=<encoded subscription link>#Intent;scheme=xraykeeper;package=io
 
 - The TUN is built with `addDisallowedApplication` for each chosen app. Android fixes the list when it builds the interface, so a change needs a new one: the service builds it and then closes the old one, as for a change of the IP mode. The app compares the list of the running interface with the chosen one and offers the reconnect.
 - An app that is not on the phone is skipped. Android routes by user ID: apps that share one are switched together, and an app that was installed again needs a reconnect.
-- A `<queries>` element for launcher apps gives the list, not `QUERY_ALL_PACKAGES`. Missing are apps without a launcher icon, which stay in the VPN, and apps of other profiles, which this VPN does not cover.
+- A `<queries>` element for launcher apps gives the list, not `QUERY_ALL_PACKAGES`. Missing are apps without a launcher icon, which stay in the VPN unless they share a user ID with a chosen app, and apps of other profiles, which this VPN does not cover.
+- Apps with a system user ID, such as Settings, are never excluded: hidden parts of Android share it and would leave the VPN with them.
 - XrayKeeper Tunnel itself is not in the list and stays in the VPN, because its checks use the VPN network.
 - The service opts out of always-on VPN (`SUPPORTS_ALWAYS_ON` is `false`), so Android offers neither that nor **Block connections without VPN**. With that block Android [cuts off excluded apps](https://developer.android.com/develop/connectivity/vpn#blocked-connections). If Android still reports it, the page of the apps shows a warning.
 
@@ -74,9 +75,13 @@ intent://add?url=<encoded subscription link>#Intent;scheme=xraykeeper;package=io
 
 The tile runs in the process of the VPN service and follows its state while the panel is open. Android starts the process again for an open panel, so after a crash the tile shows that the VPN is off. The tile asks the app for the VPN permission in memory, not in an intent: no other app can make it connect.
 
+## Notification
+
+**Disconnect** in the notification asks to unlock the phone (`setAuthenticationRequired`). Android 10 and 11 cannot ask, so there the notification has no button and opens the app.
+
 ## Data
 
 - Access is encrypted with a key in Android Keystore. Backups are off.
-- The list of apps without VPN is in the private storage of the app. It is not in logs or reports.
+- The list of apps without VPN is in the private storage of the app. It is not in logs or reports; a report has only the number of apps that the running VPN leaves out.
 - Reports are built on the phone from fields that are known to be safe. See [privacy](privacy.md).
 - Installing a new version with the same signing key keeps profiles, subscriptions, the selected profile and the settings.

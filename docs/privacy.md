@@ -6,7 +6,7 @@ XrayKeeper Tunnel has no accounts, ads, analytics or crash reporting. It sends n
 
 - **Your access** (profiles, keys and subscription links) is encrypted with Android Keystore and is not included in backups.
 - **QR codes** are read on the phone.
-- **Your apps:** the app reads the names of the apps in the launcher when you open **Apps without VPN**, and keeps the ones you choose. The list is not in reports and is not sent anywhere.
+- **Your apps:** the app reads the names of the apps in the launcher when you open **Apps without VPN**, and keeps the ones you choose. The list is not sent anywhere. A report has only the number of apps that go around the VPN, never their names.
 - **Reports** leave the phone only when you share them.
 
 To delete everything, clear the app's data. To delete only your access, use **Settings → Manage access**.
@@ -27,6 +27,6 @@ Apps that you choose in **Apps without VPN** connect directly, as if the VPN was
 
 ## What a diagnostic report contains
 
-The app and Android versions, the phone model, the network type, the types of your profiles, check results, and the names of sites opened during the one-minute recording. Codes, keys, links and server addresses are removed.
+The app and Android versions, the phone model, the network type, the types of your profiles, check results, the number of apps that go around the VPN (without names), and the names of sites opened during the one-minute recording. Codes, keys, links and server addresses are removed.
 
 The page for app stores is [android-privacy.html](android-privacy.html).

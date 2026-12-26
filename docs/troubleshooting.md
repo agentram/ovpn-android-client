@@ -27,7 +27,10 @@
 
 ## One app does not work with the VPN
 
-Some apps, often of banks, refuse a VPN. Take the app out in **Settings → Choose apps** and press **Reconnect**. It then shows your real address: see [apps without VPN](guide.md#apps-without-vpn).
+Some apps, often of banks, refuse a VPN.
+
+1. Turn on the switch of the app in **Settings → Choose apps** and press **Reconnect**. The app then goes around the VPN and shows your real IP address: see [apps without VPN](guide.md#apps-without-vpn).
+2. If it still refuses, it sees that a VPN is on. Take it off the list and disconnect the VPN while you use it.
 
 ## The VPN turns off by itself
 

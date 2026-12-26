@@ -63,13 +63,14 @@ With a subscription, the home screen warns you 7 days before your access ends an
 
 ## Apps without VPN
 
-Some apps, often of banks, refuse to work with a VPN. Open **Settings → Choose apps** and turn on the switch of such an app. By default the list is empty and all apps use the VPN.
+Some apps, often of banks, refuse to work through a VPN. Open **Settings → Choose apps** and turn on the switch of such an app. By default the list is empty: while the VPN is on, all apps use it.
 
-- **A chosen app goes around the VPN.** Sites and services see your real address, and the VPN does not protect it. Choose only the apps that need it.
+- **A chosen app goes around the VPN.** Sites and services see your real IP address, and the VPN does not protect it. Choose only the apps that need it.
+- **It does not help with every app.** A chosen app can still see that a VPN is on, and may still refuse. Then take it off the list and disconnect the VPN while you use it.
 - **A change needs a reconnect.** If the VPN is on, the app says that the VPN still uses the old list. Press **Reconnect** when it suits you.
-- **The list has the apps with an icon in the launcher.** Android does not show the others, such as system services, without a permission to see everything on the phone. They stay in the VPN. The apps of a work profile are not in the list either: the VPN of your personal profile does not cover them.
+- **The list has the apps with an icon in the launcher.** Android does not show the others, such as system services, without a permission to see everything on the phone. They stay in the VPN, unless they share a user ID with an app that you choose. **Settings** and other apps that are part of Android itself are not in the list and always use the VPN. The apps of a work profile are not in the list either: the VPN of your personal profile does not cover them.
 - **Some apps go together.** Android cannot tell a few apps of the same developer apart, so their switches change at the same time.
-- **If you remove a chosen app** from the phone, it is skipped. If you install it again, it goes around the VPN again.
+- **If you remove a chosen app** from the phone, it is skipped. If you install it again, it goes around the VPN again after the next connect or **Reconnect**.
 
 XrayKeeper Tunnel does not work as an **Always-on VPN**, so Android does not offer **Block connections without VPN** for it, and the chosen apps keep their internet. Where Android blocks such connections, a chosen app has no internet at all; the page of the apps says so if it happens.
 
@@ -77,8 +78,9 @@ XrayKeeper Tunnel does not work as an **Always-on VPN**, so Android does not off
 
 Swipe down twice from the top of the screen, press the pencil and drag **XrayKeeper** to the tiles. The tile shows if the VPN is on, off or connecting. Tap it to turn the VPN on or off.
 
-- Without saved access, or if Android still has to ask for the VPN permission, the tile opens the app.
-- On a locked phone the tile can turn the VPN on. To turn it off, unlock the phone.
+- Without a connection to use, or if Android still has to ask for the VPN permission, the tile opens the app.
+- On a locked phone the tile can turn the VPN on. If another VPN app is on, XrayKeeper Tunnel takes its place, because Android allows only one VPN at a time.
+- To turn the VPN off, unlock the phone. This is also true for **Disconnect** in the notification. On Android 10 and 11 the notification has no such button: tap it to open the app.
 
 ## Manage access
 

@@ -2,9 +2,11 @@
 
 ## 0.8.0
 
-- **Apps without VPN** in Settings: choose apps that go around the VPN, for example a banking app that refuses it. The list is empty by default and stays on the phone. These apps show your real address and are not protected (#7).
+- **Apps without VPN** in Settings: choose apps that go around the VPN. The list is empty by default and stays on the phone. These apps show your real IP address and are not protected. They can still see that a VPN is on, so some may still refuse to work (#7).
 - A change of the list while the VPN is on starts after a reconnect. The app says so and offers it on every page (#7).
 - A tile for Quick Settings turns the VPN on and off. On a locked phone it can turn the VPN on; turning it off needs the unlock (#7).
+- **Disconnect** in the notification asks to unlock the phone. On Android 10 and 11, which cannot ask, the button is gone and a tap opens the app (#7).
+- A report has the number of apps that go around the VPN, without their names (#7).
 
 ## 0.7.0
 
